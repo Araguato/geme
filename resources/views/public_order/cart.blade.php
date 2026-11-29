@@ -6,13 +6,13 @@
 <section class="hero">
     <div class="container text-center">
         <h1 class="display-5 fw-bold mb-3">Tu pedido</h1>
-        <p class="lead mb-0">Revisa los productos antes de confirmar.</p>
+        <p class="lead mb-0">Revisa los productos antes de enviar.</p>
     </div>
 </section>
 
 <section class="py-5">
     <div class="container">
-        @if(count($cart) > 0)
+        @if(count($lines) > 0)
             <div class="table-responsive">
                 <table class="table align-middle">
                     <thead>
@@ -25,19 +25,17 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @php $grandTotal = 0; @endphp
-                        @foreach($cart as $item)
-                            @php $lineTotal = $item['price'] * $item['quantity']; $grandTotal += $lineTotal; @endphp
+                        @foreach($lines as $line)
                             <tr>
-                                <td>{{ $item['name'] }}</td>
-                                <td class="text-end">$ {{ number_format($item['price'], 2) }}</td>
-                                <td class="text-center">{{ number_format($item['quantity'], 3) }}</td>
-                                <td class="text-end">$ {{ number_format($lineTotal, 2) }}</td>
+                                <td>{{ $line['name'] }}</td>
+                                <td class="text-end">$ {{ number_format($line['unit_price'], 2) }}</td>
+                                <td class="text-center">{{ (float) $line['quantity'] }}</td>
+                                <td class="text-end">$ {{ number_format($line['total'], 2) }}</td>
                                 <td class="text-end">
                                     <form action="{{ route('public.cart.remove') }}" method="POST" class="d-inline">
                                         @csrf
-                                        <input type="hidden" name="product_id" value="{{ $item['product_id'] }}">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                        <input type="hidden" name="product_id" value="{{ $line['product_id'] }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Quitar">
                                             <i class="bi bi-trash"></i>
                                         </button>
                                     </form>
@@ -45,22 +43,17 @@
                             </tr>
                         @endforeach
                     </tbody>
-                    <tfoot>
-                        <tr>
-                            <th colspan="3" class="text-end">Total estimado</th>
-                            <th class="text-end">$ {{ number_format($grandTotal, 2) }}</th>
-                            <th></th>
-                        </tr>
-                    </tfoot>
                 </table>
             </div>
+
+            <div class="row justify-content-end"><div class="col-md-5">@include('public_order._summary')</div></div>
 
             <div class="d-flex justify-content-between mt-4">
                 <a href="{{ route('public.order.index') }}" class="btn btn-outline-secondary">
                     <i class="bi bi-arrow-left"></i> Seguir agregando
                 </a>
                 <a href="{{ route('public.checkout') }}" class="btn btn-success btn-lg">
-                    Confirmar pedido <i class="bi bi-arrow-right"></i>
+                    Continuar <i class="bi bi-arrow-right"></i>
                 </a>
             </div>
         @else

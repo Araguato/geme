@@ -1,63 +1,86 @@
 @extends('layouts.public')
 
-@section('title', 'Confirmar pedido - ' . \App\Models\Setting::get('business_name', config('app.name')))
+@section('title', 'Enviar pedido - ' . \App\Models\Setting::get('business_name', config('app.name')))
 
 @section('content')
-<section class="hero">
-    <div class="container text-center">
-        <h1 class="display-5 fw-bold mb-3">Confirmar pedido</h1>
-        <p class="lead mb-0">Ingresa tus datos. El pago se realiza al retirar o en la entrega.</p>
-    </div>
-</section>
-
 <section class="py-5">
     <div class="container">
+        <h1 class="h3 mb-4">Enviar pedido</h1>
+        @if($errors->any())
+            <div class="alert alert-danger">
+                <ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+            </div>
+        @endif
         <div class="row g-4">
             <div class="col-lg-7">
                 <div class="card">
                     <div class="card-body">
                         <h5 class="card-title mb-3">Tus datos</h5>
-                        <form action="{{ route('public.order.store') }}" method="POST">
+                        <form action="{{ route('public.order.store') }}" method="POST" class="row g-3">
                             @csrf
-
-                            <div class="mb-3">
-                                <label for="customer_name" class="form-label">Nombre completo <span class="text-danger">*</span></label>
-                                <input type="text" id="customer_name" name="customer_name" class="form-control @error('customer_name') is-invalid @enderror" value="{{ old('customer_name') }}" required>
-                                @error('customer_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <div class="col-12">
+                                <label for="customer_name" class="form-label">Nombre completo *</label>
+                                <input type="text" id="customer_name" name="customer_name" class="form-control" value="{{ old('customer_name') }}" autocomplete="name" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="customer_document" class="form-label">Cédula o RIF *</label>
+                                <input type="text" id="customer_document" name="customer_document" class="form-control" value="{{ old('customer_document') }}" placeholder="V12345678" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="customer_phone" class="form-label">WhatsApp *</label>
+                                <input type="tel" id="customer_phone" name="customer_phone" class="form-control" value="{{ old('customer_phone') }}" placeholder="0414 1234567" autocomplete="tel" required>
+                            </div>
+                            <div class="col-12">
+                                <label for="customer_email" class="form-label">Correo (opcional)</label>
+                                <input type="email" id="customer_email" name="customer_email" class="form-control" value="{{ old('customer_email') }}" autocomplete="email">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="delivery_method" class="form-label">Entrega *</label>
+                                <select id="delivery_method" name="delivery_method" class="form-select">
+                                    <option value="pickup" @selected(old('delivery_method', 'pickup') === 'pickup')>Retiro en tienda</option>
+                                    <option value="delivery" @selected(old('delivery_method') === 'delivery')>Entrega a domicilio (a convenir)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="due_date" class="form-label">¿Para cuándo? (opcional)</label>
+                                <input type="date" id="due_date" name="due_date" class="form-control" min="{{ today()->toDateString() }}" value="{{ old('due_date') }}">
+                            </div>
+                            <div class="col-md-8 address-field">
+                                <label for="address" class="form-label">Dirección</label>
+                                <input type="text" id="address" name="address" class="form-control" value="{{ old('address') }}" autocomplete="street-address">
+                            </div>
+                            <div class="col-md-4 address-field">
+                                <label for="city" class="form-label">Zona</label>
+                                <input type="text" id="city" name="city" class="form-control" value="{{ old('city') }}">
+                            </div>
+                            <div class="col-12">
+                                <label for="instructions" class="form-label">Detalles (sabor, mensaje, modelo…)</label>
+                                <textarea id="instructions" name="instructions" rows="2" class="form-control">{{ old('instructions') }}</textarea>
                             </div>
 
-                            <div class="mb-3">
-                                <label for="customer_phone" class="form-label">Teléfono <span class="text-danger">*</span></label>
-                                <input type="text" id="customer_phone" name="customer_phone" class="form-control @error('customer_phone') is-invalid @enderror" value="{{ old('customer_phone') }}" required>
-                                @error('customer_phone')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            {{-- Campo trampa contra envíos automáticos --}}
+                            <div style="position:absolute;left:-9999px" aria-hidden="true">
+                                <label for="website">No llenar</label>
+                                <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
                             </div>
 
-                            <div class="mb-3">
-                                <label for="customer_email" class="form-label">Correo electrónico</label>
-                                <input type="email" id="customer_email" name="customer_email" class="form-control @error('customer_email') is-invalid @enderror" value="{{ old('customer_email') }}">
-                                @error('customer_email')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <div class="col-12">
+                                <div class="form-check">
+                                    <input type="checkbox" class="form-check-input" id="privacy" name="privacy" value="1" required @checked(old('privacy'))>
+                                    <label class="form-check-label" for="privacy">Acepto la <a href="{{ route('legal.privacy') }}" target="_blank" rel="noopener">política de privacidad</a>. *</label>
+                                </div>
+                                <div class="form-check">
+                                    <input type="checkbox" class="form-check-input" id="marketing_opt_in" name="marketing_opt_in" value="1" @checked(old('marketing_opt_in'))>
+                                    <label class="form-check-label" for="marketing_opt_in">Quiero recibir ofertas por WhatsApp.</label>
+                                </div>
                             </div>
 
-                            <div class="mb-3">
-                                <label for="address" class="form-label">Dirección de entrega / retiro <span class="text-danger">*</span></label>
-                                <textarea id="address" name="address" rows="3" class="form-control @error('address') is-invalid @enderror" required>{{ old('address') }}</textarea>
-                                @error('address')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                            </div>
+                            @if($turnstile)
+                                <div class="col-12"><div class="cf-turnstile" data-sitekey="{{ $turnstile }}"></div></div>
+                            @endif
 
-                            <div class="mb-3">
-                                <label for="city" class="form-label">Ciudad / zona</label>
-                                <input type="text" id="city" name="city" class="form-control @error('city') is-invalid @enderror" value="{{ old('city') }}">
-                                @error('city')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                            </div>
-
-                            <div class="mb-3">
-                                <label for="instructions" class="form-label">Instrucciones adicionales</label>
-                                <textarea id="instructions" name="instructions" rows="2" class="form-control @error('instructions') is-invalid @enderror">{{ old('instructions') }}</textarea>
-                                @error('instructions')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                            </div>
-
-                            <div class="d-flex justify-content-between mt-4">
-                                <a href="{{ route('public.cart') }}" class="btn btn-outline-secondary">Volver al pedido</a>
+                            <div class="col-12 d-flex justify-content-between">
+                                <a href="{{ route('public.cart') }}" class="btn btn-outline-secondary">Volver</a>
                                 <button type="submit" class="btn btn-success btn-lg">Enviar pedido</button>
                             </div>
                         </form>
@@ -70,22 +93,17 @@
                     <div class="card-body">
                         <h5 class="card-title mb-3">Resumen</h5>
                         <ul class="list-group list-group-flush mb-3">
-                            @php $grandTotal = 0; @endphp
-                            @foreach($cart as $item)
-                                @php $lineTotal = $item['price'] * $item['quantity']; $grandTotal += $lineTotal; @endphp
+                            @foreach($lines as $line)
                                 <li class="list-group-item d-flex justify-content-between align-items-start">
                                     <div>
-                                        <div class="fw-semibold">{{ $item['name'] }}</div>
-                                        <small class="text-muted">{{ number_format($item['quantity'], 3) }} x $ {{ number_format($item['price'], 2) }}</small>
+                                        <div class="fw-semibold">{{ $line['name'] }}</div>
+                                        <small class="text-muted">{{ (float) $line['quantity'] }} x $ {{ number_format($line['unit_price'], 2) }}</small>
                                     </div>
-                                    <span class="fw-bold">$ {{ number_format($lineTotal, 2) }}</span>
+                                    <span class="fw-bold">$ {{ number_format($line['total'], 2) }}</span>
                                 </li>
                             @endforeach
                         </ul>
-                        <div class="d-flex justify-content-between align-items-center border-top pt-3">
-                            <span class="fw-bold">Total estimado</span>
-                            <span class="fw-bold text-success fs-5">$ {{ number_format($grandTotal, 2) }}</span>
-                        </div>
+                        @include('public_order._summary')
                     </div>
                 </div>
             </div>
@@ -93,3 +111,21 @@
     </div>
 </section>
 @endsection
+
+@push('scripts')
+@if($turnstile)
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+@endif
+<script>
+(function () {
+    const method = document.getElementById('delivery_method');
+    const toggle = function () {
+        const home = method.value === 'delivery';
+        document.querySelectorAll('.address-field').forEach(el => el.hidden = !home);
+        document.getElementById('address').required = home;
+    };
+    method.addEventListener('change', toggle);
+    toggle();
+})();
+</script>
+@endpush

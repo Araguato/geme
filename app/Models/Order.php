@@ -38,6 +38,12 @@ class Order extends Model
         'delivery_note_number',
         'invoiced_at',
         'invoiced_by',
+        'customer_document',
+        'due_date',
+        'ordered_at',
+        'phone_confirmed_at',
+        'phone_confirmed_by',
+        'marketing_opt_in',
     ];
 
     protected $casts = [
@@ -46,7 +52,38 @@ class Order extends Model
         'voided_at' => 'datetime',
         'invoiced_at' => 'datetime',
         'is_delivery_note' => 'boolean',
+        'due_date' => 'date',
+        'ordered_at' => 'datetime',
+        'phone_confirmed_at' => 'datetime',
+        'marketing_opt_in' => 'boolean',
     ];
+
+    /** Pedidos web («online») y encargos cargados por el personal («delivery»). */
+    public const PREORDER_TYPES = ['online', 'delivery'];
+
+    public function isPreorder(): bool
+    {
+        return in_array($this->type, self::PREORDER_TYPES, true);
+    }
+
+    public function scopePreorders($query)
+    {
+        return $query->whereIn('type', self::PREORDER_TYPES);
+    }
+
+    /**
+     * Verificación de un pedido pendiente: [etiqueta, color Bootstrap].
+     * «Anticipo verificado» significa que hay abonos que el personal comprobó.
+     */
+    public function verificationState(float $paid): array
+    {
+        return match (true) {
+            $paid > 0.001 && $paid >= (float) $this->total - 0.005 => ['Pagado', 'success'],
+            $paid > 0.001 => ['Anticipo verificado', 'success'],
+            $this->phone_confirmed_at !== null => ['Teléfono confirmado', 'info'],
+            default => ['Sin verificar', 'warning'],
+        };
+    }
 
     public function fiscalDocument()
     {

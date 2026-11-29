@@ -17,6 +17,22 @@
                 <div class="card-body">
                     <h2 class="card-title">{{ $product->name }}</h2>
                     <h3 class="text-success">$ {{ number_format($product->price, 2) }}</h3>
+
+                    @php($whatsapp = \App\Models\Setting::get('business_whatsapp'))
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        @if(!$product->isParent() && (float) $product->price > 0)
+                            <form action="{{ route('public.cart.add') }}" method="POST" class="d-flex gap-2">
+                                @csrf
+                                <input type="hidden" name="product_id" value="{{ $product->id }}">
+                                <input type="number" name="quantity" value="1" min="0.001" max="999" step="any" class="form-control" style="width:90px" aria-label="Cantidad">
+                                <button type="submit" class="btn btn-success">Agregar al pedido</button>
+                            </form>
+                        @endif
+                        @if($whatsapp)
+                            <a class="btn btn-outline-success" target="_blank" rel="noopener"
+                               href="https://wa.me/{{ $whatsapp }}?text={{ rawurlencode('Hola, me interesa ' . $product->name . ': ' . route('catalog.show', $product)) }}">Preguntar por WhatsApp</a>
+                        @endif
+                    </div>
                     @if($product->description)
                         <p class="card-text">{{ $product->description }}</p>
                     @endif
@@ -40,6 +56,7 @@
                                             <th>Variante</th>
                                             <th>SKU</th>
                                             <th>Precio</th>
+                                            <th></th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -52,6 +69,16 @@
                                                 </td>
                                                 <td>{{ $variant->sku ?? '-' }}</td>
                                                 <td>$ {{ number_format($variant->price, 2) }}</td>
+                                                <td class="text-end">
+                                                    @if((float) $variant->price > 0)
+                                                        <form action="{{ route('public.cart.add') }}" method="POST">
+                                                            @csrf
+                                                            <input type="hidden" name="product_id" value="{{ $variant->id }}">
+                                                            <input type="hidden" name="quantity" value="1">
+                                                            <button type="submit" class="btn btn-sm btn-success">Agregar</button>
+                                                        </form>
+                                                    @endif
+                                                </td>
                                             </tr>
                                         @endforeach
                                     </tbody>

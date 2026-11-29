@@ -484,6 +484,9 @@
                                     <li>
                                         <a class="dropdown-item" href="{{ route('pos.index') }}">TPV / Punto de venta</a>
                                     </li>
+                                    <li>
+                                        <a class="dropdown-item" href="{{ route('preorders.index') }}">Pedidos y encargos</a>
+                                    </li>
                                     @if($isAdmin || $isSupervisor || $isContable)
                                         <li>
                                             <a class="dropdown-item" href="{{ route('delivery-notes.index') }}">Notas de entrega</a>

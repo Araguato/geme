@@ -140,6 +140,17 @@ class Product extends Model
         return $query;
     }
 
+    /** Lo que se puede vender: activo, no materia prima y, si tiene variantes, la variante. */
+    public function scopeSellable($query)
+    {
+        return $query->where('is_active', true)
+            ->where('is_raw_material', false)
+            ->where(function ($q) {
+                $q->whereNull('parent_product_id')->whereDoesntHave('variants')
+                    ->orWhereNotNull('parent_product_id');
+            });
+    }
+
     public function isVariant(): bool
     {
         return !is_null($this->parent_product_id);

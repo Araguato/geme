@@ -1,16 +1,24 @@
 @extends('layouts.public')
 
-@section('title', 'Pedido confirmado - ' . \App\Models\Setting::get('business_name', config('app.name')))
+@section('title', 'Pedido enviado - ' . \App\Models\Setting::get('business_name', config('app.name')))
 
 @section('content')
 <section class="py-5">
     <div class="container text-center">
         <div class="py-5">
             <i class="bi bi-check-circle-fill text-success" style="font-size: 4rem;"></i>
-            <h1 class="display-5 fw-bold mt-4 mb-3">¡Pedido recibido!</h1>
-            <p class="lead mb-4">Gracias por tu compra. Te contactaremos pronto para confirmar la disponibilidad y coordinar la entrega o el retiro.</p>
-            <p class="text-muted">El pago se realizará al momento de retirar o recibir tu pedido.</p>
-            <a href="{{ route('public.order.index') }}" class="btn btn-success btn-lg mt-3">Hacer otro pedido</a>
+            <h1 class="display-6 fw-bold mt-4 mb-3">Pedido {{ $order['number'] }} enviado</h1>
+            <p class="lead mb-2">Total estimado: $ {{ number_format($order['total'], 2) }}</p>
+            @if($whatsappUrl)
+                <p class="mb-4"><strong>Último paso:</strong> avísanos por WhatsApp para confirmar tu número.</p>
+                <a href="{{ $whatsappUrl }}" class="btn btn-success btn-lg" target="_blank" rel="noopener">
+                    <i class="bi bi-whatsapp"></i> Avisar por WhatsApp
+                </a>
+            @else
+                <p class="mb-4">Te escribiremos para confirmarlo. Guarda el número de pedido.</p>
+            @endif
+            <p class="text-muted mt-4">Todavía no pagues: primero confirmamos disponibilidad, precio y anticipo.</p>
+            <a href="{{ route('public.order.index') }}" class="btn btn-link">Hacer otro pedido</a>
         </div>
     </div>
 </section>

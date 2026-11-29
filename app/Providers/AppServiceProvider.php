@@ -6,10 +6,13 @@ use App\Listeners\LogFailedLogin;
 use App\Listeners\LogSuccessfulLogin;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
@@ -30,6 +33,12 @@ class AppServiceProvider extends ServiceProvider
     {
         Event::listen(Login::class, LogSuccessfulLogin::class);
         Event::listen(Failed::class, LogFailedLogin::class);
+
+        // Pedidos web sin cuenta: frena envíos repetidos por teléfono y por conexión
+        RateLimiter::for('public-orders', fn (Request $request) => [
+            Limit::perMinutes(10, 5)->by('tel:' . preg_replace('/\D+/', '', (string) $request->input('customer_phone'))),
+            Limit::perHour(30)->by('ip:' . $request->ip()),
+        ]);
 
         if (config('app.env') === 'production') {
             URL::forceScheme('https');

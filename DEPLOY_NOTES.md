@@ -20,6 +20,28 @@ Dieses Dokument hält fest, welche Änderungen (insbesondere an der Datenbank) z
 
 ---
 
+## 2026-11-29 – Pedidos web sin cuenta, encargos y abonos
+
+- **Branch/Tag:** `master`
+- **Feature/Beschreibung:** Pedidos en `/pedido` sin registro (cédula/RIF solo con validación de formato). Pantalla `/pedidos` para el personal: confirmar teléfono, abonos comprobados (pago móvil/transferencia sin referencias repetidas), encargos, entrega (se convierte en venta) y cancelación con devolución. Botones de pedido y WhatsApp en el catálogo. Al entregar, `orders.created_at` pasa a ser la fecha de la venta y la fecha del pedido queda en `ordered_at`.
+- **Neue Migrationen:**
+  - `2026_11_29_000000_add_preorder_fields`
+- **Betroffene Tabellen:**
+  - `orders` (neue Spalten: `customer_document`, `due_date`, `ordered_at`, `phone_confirmed_at`, `phone_confirmed_by`, `marketing_opt_in`)
+  - `payments` (neue Spalten: `payer_bank`, `payer_document`, `payer_phone`, `amount_bs`, `exchange_rate`, `registered_by`)
+- **Lokale Schritte:**
+  - `php artisan migrate`
+  - `php artisan view:clear`
+  - `php artisan test --filter=PreorderTest`
+  - Manuell: Pedido sin sesión → abono → entrega.
+- **Server/CapRover Schritte:**
+  - Datenbank-Backup vorher
+  - Deploy + Force Build (die Migration läuft beim Start des Containers)
+  - In `Pedidos y encargos` die WhatsApp-Nummer des Geschäfts eintragen
+  - Optional `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` für Bot-Schutz auf Pedidos
+
+---
+
 ## 2026-08-22 – Sistema de variantes de producto (generalista)
 
 - **Branch/Tag:** `master`

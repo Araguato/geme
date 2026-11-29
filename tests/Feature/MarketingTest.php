@@ -172,7 +172,7 @@ class MarketingTest extends TestCase
 
         $this->actingAs($client)
             ->withSession(['cart' => [$product->id => ['product_id' => $product->id, 'name' => 'Arroz', 'price' => 2, 'quantity' => 1]]])
-            ->post('/pedido', ['customer_name' => 'María', 'customer_phone' => '04140000000', 'address' => 'Calle 1'])
+            ->post('/pedido', ['customer_name' => 'María', 'customer_phone' => '04140000000', 'address' => 'Calle 1', 'customer_document' => 'V12345678', 'delivery_method' => 'delivery', 'privacy' => '1'])
             ->assertRedirect();
 
         $party = Party::where('email', 'maria@correo.test')->firstOrFail();
@@ -184,7 +184,7 @@ class MarketingTest extends TestCase
         // Segundo pedido: reutiliza la misma ficha
         $this->actingAs($client)
             ->withSession(['cart' => [$product->id => ['product_id' => $product->id, 'name' => 'Arroz', 'price' => 2, 'quantity' => 1]]])
-            ->post('/pedido', ['customer_name' => 'María', 'customer_phone' => '04140000000', 'address' => 'Calle 1']);
+            ->post('/pedido', ['customer_name' => 'María', 'customer_phone' => '04140000000', 'address' => 'Calle 1', 'customer_document' => 'V12345678', 'delivery_method' => 'delivery', 'privacy' => '1']);
         $this->assertSame(1, Party::customers()->count());
     }
 

@@ -8,7 +8,16 @@
 </head>
 <body class="bg-light">
 <div class="container py-4">
-    <h1 class="mb-4">Catálogo de productos</h1>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <h1 class="mb-0">Catálogo de productos</h1>
+        <div class="d-flex gap-2">
+            @php($whatsapp = \App\Models\Setting::get('business_whatsapp'))
+            @if($whatsapp)
+                <a href="https://wa.me/{{ $whatsapp }}" class="btn btn-outline-success" target="_blank" rel="noopener">WhatsApp</a>
+            @endif
+            <a href="{{ route('public.order.index') }}" class="btn btn-success">Hacer pedido</a>
+        </div>
+    </div>
 
     <form method="GET" action="{{ route('catalog.index') }}" class="row g-2 mb-4">
         <div class="col-md-5">

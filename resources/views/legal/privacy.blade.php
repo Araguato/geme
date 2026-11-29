@@ -13,6 +13,7 @@
 
         <h5 class="mt-4">1. Información que recopilamos</h5>
         <p>Al registrarte como cliente, podemos recopilar: nombre, correo electrónico, teléfono, dirección de entrega y dirección IP. También recopilamos información sobre los pedidos que realizas.</p>
+        <p>Puedes pedir sin registrarte: en ese caso recopilamos nombre, cédula o RIF, teléfono, correo si lo indicas, dirección de entrega y los detalles del pedido. Al registrar un pago por pago móvil o transferencia anotamos banco, cédula o RIF, teléfono y referencia para comprobarlo. Solo te enviamos ofertas si lo aceptas.</p>
 
         <h5 class="mt-4">2. Uso de la información</h5>
         <p>Usamos tus datos para:</p>

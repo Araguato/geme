@@ -35,6 +35,7 @@ use App\Http\Controllers\PayrollPeriodController;
 use App\Http\Controllers\PayrollRunController;
 use App\Http\Controllers\PayrollEntryController;
 use App\Http\Controllers\PublicOrderController;
+use App\Http\Controllers\PreorderController;
 use App\Http\Controllers\CustomerRegistrationController;
 use App\Http\Controllers\LoginLogController;
 use App\Http\Controllers\SalesLocationController;
@@ -84,16 +85,15 @@ Route::middleware(['auth', $adminOnly])->get('admin/login-logs', [LoginLogContro
 // Ubicaciones de venta (admin)
 Route::middleware(['auth', $adminOnly])->resource('admin/sales-locations', SalesLocationController::class)->names('sales-locations');
 
-// Pedidos en línea (solo usuarios autenticados, se cobra al retirar / en entrega)
-Route::middleware('auth')->group(function () {
-    Route::get('pedido', [PublicOrderController::class, 'index'])->name('public.order.index');
-    Route::post('pedido/carrito', [PublicOrderController::class, 'addToCart'])->name('public.cart.add');
-    Route::get('pedido/carrito', [PublicOrderController::class, 'cart'])->name('public.cart');
-    Route::post('pedido/carrito/quitar', [PublicOrderController::class, 'removeFromCart'])->name('public.cart.remove');
-    Route::get('pedido/checkout', [PublicOrderController::class, 'checkout'])->name('public.checkout');
-    Route::post('pedido', [PublicOrderController::class, 'store'])->name('public.order.store');
-    Route::get('pedido/confirmado', [PublicOrderController::class, 'success'])->name('public.order.success');
-});
+// Pedidos en línea: sin cuenta; el personal confirma cada pedido
+Route::get('pedido', [PublicOrderController::class, 'index'])->name('public.order.index');
+Route::post('pedido/carrito', [PublicOrderController::class, 'addToCart'])->name('public.cart.add');
+Route::get('pedido/carrito', [PublicOrderController::class, 'cart'])->name('public.cart');
+Route::post('pedido/carrito/quitar', [PublicOrderController::class, 'removeFromCart'])->name('public.cart.remove');
+Route::get('pedido/checkout', [PublicOrderController::class, 'checkout'])->name('public.checkout');
+Route::post('pedido', [PublicOrderController::class, 'store'])
+    ->middleware('throttle:public-orders')->name('public.order.store');
+Route::get('pedido/confirmado', [PublicOrderController::class, 'success'])->name('public.order.success');
 
 Route::get('/license', [LicenseController::class, 'show'])->name('license.show');
 Route::post('/license', [LicenseController::class, 'activate'])->name('license.activate');
@@ -141,6 +141,22 @@ Route::middleware(['auth', $sales])->group(function () {
     // Alta rápida de clientes desde el TPV
     Route::get('parties/create', [PartyController::class, 'create'])->name('parties.create');
     Route::post('parties', [PartyController::class, 'store'])->name('parties.store');
+});
+
+// Pedidos y encargos: seguimiento, abonos y entrega
+Route::middleware(['auth', $sales])->group(function () {
+    Route::get('pedidos', [PreorderController::class, 'index'])->name('preorders.index');
+    Route::get('pedidos/nuevo', [PreorderController::class, 'create'])->name('preorders.create');
+    Route::post('pedidos', [PreorderController::class, 'store'])->name('preorders.store');
+    Route::get('pedidos/{order}', [PreorderController::class, 'show'])->name('preorders.show');
+    Route::put('pedidos/{order}', [PreorderController::class, 'update'])->name('preorders.update');
+    Route::post('pedidos/{order}/telefono', [PreorderController::class, 'confirmPhone'])->name('preorders.phone');
+    Route::post('pedidos/{order}/abonos', [PreorderController::class, 'payment'])->name('preorders.payment');
+    Route::post('pedidos/{order}/entregar', [PreorderController::class, 'deliver'])->name('preorders.deliver');
+    Route::post('pedidos/{order}/cancelar', [PreorderController::class, 'cancel'])->name('preorders.cancel');
+});
+Route::middleware(['auth', $management])->group(function () {
+    Route::post('pedidos-ajustes', [PreorderController::class, 'settings'])->name('preorders.settings');
 });
 
 // Anulación de ventas (nota de crédito): solo gerencia

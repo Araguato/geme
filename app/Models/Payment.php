@@ -17,6 +17,12 @@ class Payment extends Model
         'reference',
         'cashea_initial_percentage',
         'cashea_financed_amount',
+        'payer_bank',
+        'payer_document',
+        'payer_phone',
+        'amount_bs',
+        'exchange_rate',
+        'registered_by',
     ];
 
     public function order()

@@ -2,191 +2,259 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\DeliveryInfo;
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\Party;
 use App\Models\Product;
+use App\Models\Setting;
+use App\Models\User;
+use App\Services\CustomerIdentity;
+use App\Services\PreorderService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 
+/**
+ * Pedidos desde la web sin cuenta. El carrito de la sesión solo guarda producto y cantidad:
+ * nombre, precio e impuesto se leen siempre de la base de datos.
+ */
 class PublicOrderController extends Controller
 {
-    public function index()
-    {
-        $products = Product::where('is_active', true)
-            ->orderBy('name')
-            ->paginate(24);
+    private const MAX_LINES = 50;
+    private const MAX_QUANTITY = 999;
 
-        return view('public_order.index', compact('products'));
+    public function index(Request $request)
+    {
+        $search = trim((string) $request->query('search'));
+
+        $products = Product::sellable()
+            ->where('price', '>', 0)
+            ->when($search !== '', fn ($q) => $q->searchTerm($search))
+            ->with('mainImage')
+            ->orderBy('name')
+            ->paginate(24)
+            ->withQueryString();
+
+        return view('public_order.index', compact('products', 'search'));
     }
 
     public function addToCart(Request $request)
     {
-        $request->validate([
-            'product_id' => 'required|exists:products,id',
-            'quantity' => 'required|numeric|min:0.001',
+        $data = $request->validate([
+            'product_id' => 'required|integer',
+            'quantity' => 'required|numeric|min:0.001|max:' . self::MAX_QUANTITY,
         ]);
 
-        $product = Product::findOrFail($request->product_id);
-        $cart = session()->get('cart', []);
+        $product = Product::sellable()->where('price', '>', 0)->find($data['product_id']);
+        if (!$product) {
+            return redirect()->route('public.order.index')->with('error', 'Ese producto no está disponible.');
+        }
 
-        $cart[$product->id] = [
-            'product_id' => $product->id,
-            'name' => $product->name,
-            'price' => $product->price,
-            'quantity' => $request->quantity,
-        ];
+        $cart = session('cart', []);
+        if (!isset($cart[$product->id]) && count($cart) >= self::MAX_LINES) {
+            return redirect()->route('public.cart')->with('error', 'El pedido admite hasta ' . self::MAX_LINES . ' productos.');
+        }
 
-        session()->put('cart', $cart);
+        try {
+            PreorderService::assertAvailable($product, (float) $data['quantity']);
+        } catch (ValidationException $e) {
+            return redirect()->route('public.cart')->with('error', collect($e->errors())->flatten()->first());
+        }
 
-        return redirect()->route('public.cart')
-            ->with('success', __('Producto agregado al pedido.'));
+        $cart[$product->id] = ['product_id' => $product->id, 'quantity' => (float) $data['quantity']];
+        session(['cart' => $cart]);
+
+        return redirect()->route('public.cart')->with('success', 'Producto agregado al pedido.');
     }
 
     public function cart()
     {
-        $cart = session()->get('cart', []);
-        return view('public_order.cart', compact('cart'));
+        return view('public_order.cart', ['lines' => $this->cartLines()]);
     }
 
     public function removeFromCart(Request $request)
     {
-        $request->validate(['product_id' => 'required|exists:products,id']);
-        $cart = session()->get('cart', []);
-        unset($cart[$request->product_id]);
-        session()->put('cart', $cart);
+        $data = $request->validate(['product_id' => 'required|integer']);
+        $cart = session('cart', []);
+        unset($cart[$data['product_id']]);
+        session(['cart' => $cart]);
 
-        return redirect()->route('public.cart')
-            ->with('success', __('Producto eliminado del pedido.'));
+        return redirect()->route('public.cart')->with('success', 'Producto quitado del pedido.');
     }
 
     public function checkout()
     {
-        $cart = session()->get('cart', []);
-        if (empty($cart)) {
-            return redirect()->route('public.order.index')
-                ->with('error', __('Tu pedido está vacío.'));
+        $lines = $this->cartLines();
+        if (!$lines) {
+            return redirect()->route('public.order.index')->with('error', 'Tu pedido está vacío.');
         }
 
-        return view('public_order.checkout', compact('cart'));
+        return view('public_order.checkout', ['lines' => $lines, 'turnstile' => $this->turnstileSiteKey()]);
     }
 
     public function store(Request $request)
     {
-        $request->validate([
-            'customer_name' => 'required|string|max:255',
-            'customer_email' => 'nullable|email|max:255',
-            'customer_phone' => 'required|string|max:50',
-            'address' => 'required|string|max:500',
-            'city' => 'nullable|string|max:100',
-            'instructions' => 'nullable|string|max:1000',
-        ]);
-
-        $cart = session()->get('cart', []);
-        if (empty($cart)) {
-            return redirect()->route('public.order.index')
-                ->with('error', __('Tu pedido está vacío.'));
+        // Campo trampa: las personas no lo ven; si llega relleno es un envío automático
+        if (filled($request->input('website'))) {
+            return redirect()->route('catalog.index');
         }
 
-        DB::transaction(function () use ($request, $cart) {
-            $customerParty = $this->customerPartyFor($request);
+        $data = $request->validate([
+            'customer_name' => 'required|string|max:255',
+            'customer_document' => 'required|string|max:20',
+            'customer_phone' => 'required|string|max:30',
+            'customer_email' => 'nullable|email|max:255',
+            'delivery_method' => 'required|in:pickup,delivery',
+            'address' => 'nullable|required_if:delivery_method,delivery|string|max:255',
+            'city' => 'nullable|string|max:100',
+            'due_date' => 'nullable|date|after_or_equal:today',
+            'instructions' => 'nullable|string|max:1000',
+            'privacy' => 'accepted',
+            'marketing_opt_in' => 'nullable|boolean',
+        ], [
+            'address.required_if' => 'Escribe la dirección de entrega.',
+            'due_date.after_or_equal' => 'La fecha deseada no puede ser anterior a hoy.',
+            'privacy.accepted' => 'Para enviar el pedido debes aceptar la política de privacidad.',
+        ]);
 
-            $delivery = DeliveryInfo::create([
-                'address' => $request->address,
-                'city' => $request->city,
-                'phone' => $request->customer_phone,
-                'instructions' => $request->instructions,
-                'status' => 'pending',
-            ]);
+        $document = CustomerIdentity::document($data['customer_document']);
+        if (!$document) {
+            throw ValidationException::withMessages(['customer_document' => 'Escribe una cédula o RIF válido, por ejemplo V12345678.']);
+        }
+        if (!CustomerIdentity::phone($data['customer_phone'])) {
+            throw ValidationException::withMessages(['customer_phone' => 'Escribe el número completo, por ejemplo 0414 1234567.']);
+        }
 
-            $subtotal = 0;
-            $tax = 0;
-            $total = 0;
+        $this->validateTurnstile($request);
 
-            foreach ($cart as $item) {
-                $lineTotal = $item['price'] * $item['quantity'];
-                $subtotal += $lineTotal;
-                $total += $lineTotal;
-            }
+        $lines = $this->cartLines();
+        if (!$lines) {
+            return redirect()->route('public.order.index')->with('error', 'Tu pedido está vacío.');
+        }
+        foreach ($lines as $line) {
+            PreorderService::assertAvailable($line['product'], $line['quantity']);
+        }
 
-            $order = Order::create([
-                'order_number' => 'WEB-' . Str::upper(Str::random(8)),
-                'user_id' => null,
-                'customer_name' => $request->customer_name,
-                'customer_email' => $request->customer_email,
-                'customer_phone' => $request->customer_phone,
-                'customer_party_id' => $customerParty?->id,
-                'type' => 'online',
-                'status' => 'pending',
-                'payment_status' => 'pending',
-                'subtotal' => $subtotal,
-                'tax' => $tax,
-                'discount' => 0,
-                'total' => $total,
-                'notes' => 'Pedido realizado desde la tienda en línea.',
-                'delivery_info_id' => $delivery->id,
-                'cash_shift_id' => null,
-            ]);
+        if ($data['delivery_method'] === 'pickup') {
+            $data['address'] = null;
+            $data['city'] = null;
+        }
+        $data['customer_document'] = $document;
 
-            foreach ($cart as $item) {
-                OrderItem::create([
-                    'order_id' => $order->id,
-                    'product_id' => $item['product_id'],
-                    'name' => $item['name'],
-                    'quantity' => $item['quantity'],
-                    'unit_price' => $item['price'],
-                    'tax_rate' => 0,
-                    'tax_amount' => 0,
-                    'discount' => 0,
-                    'total' => $item['price'] * $item['quantity'],
-                ]);
-            }
-        });
+        $order = PreorderService::create($data, array_map(fn ($l) => collect($l)->except('product')->all(), $lines), 'online');
+
+        // Un cliente con cuenta ya está identificado: el pedido va a su ficha desde el principio
+        if ($request->user() && !$request->user()->isStaff()) {
+            $this->linkAccountCustomer($order, $request->user());
+        }
 
         session()->forget('cart');
+        session(['last_order' => [
+            'number' => $order->order_number,
+            'name' => $order->customer_name,
+            'total' => (float) $order->total,
+        ]]);
 
-        return redirect()->route('public.order.success')
-            ->with('success', __('Tu pedido fue recibido. Te contactaremos para confirmar.'));
+        return redirect()->route('public.order.success');
     }
 
     public function success()
     {
-        return view('public_order.success');
+        // Solo muestra el pedido recién enviado desde esta misma sesión
+        $order = session('last_order');
+        if (!$order) {
+            return redirect()->route('public.order.index');
+        }
+
+        $number = Setting::get('business_whatsapp');
+        $whatsappUrl = $number
+            ? 'https://wa.me/' . $number . '?text=' . rawurlencode(
+                "Hola, soy {$order['name']}. Envié el pedido {$order['number']} por $ " . number_format($order['total'], 2) . '.')
+            : null;
+
+        return view('public_order.success', compact('order', 'whatsappUrl'));
     }
 
     /**
-     * Ficha de cliente del pedido en línea: se busca por el correo de la cuenta (o el del
-     * pedido) y se crea si no existe, para que el pedido cuente en Marketing. Si el cliente
-     * aceptó promociones al registrarse, ese consentimiento se copia a la ficha.
+     * Ficha del cliente con cuenta: se busca por el correo de la cuenta y se crea si no existe.
+     * Si aceptó promociones al registrarse, ese consentimiento se copia a la ficha.
      */
-    protected function customerPartyFor(Request $request): ?Party
+    private function linkAccountCustomer(Order $order, User $user): void
     {
-        $user = $request->user();
-        $email = strtolower(trim((string) ($user?->email ?: $request->customer_email)));
-        if ($email === '') {
-            return null;
-        }
-
-        $party = Party::customers()->whereRaw('LOWER(email) = ?', [$email])->first();
-        if (!$party) {
-            $party = Party::create([
+        $email = strtolower(trim((string) $user->email));
+        $party = Party::customers()->whereRaw('LOWER(email) = ?', [$email])->first()
+            ?? Party::create([
                 'type' => 'customer',
-                'name' => $request->customer_name,
+                'name' => $order->customer_name,
                 'email' => $email,
-                'phone' => $request->customer_phone,
+                'phone' => $order->customer_phone,
+                'document_type' => CustomerIdentity::documentType($order->customer_document),
+                'document_number' => $order->customer_document,
                 'notes' => 'Creado automáticamente desde la tienda en línea.',
                 'is_active' => true,
             ]);
-        } elseif (!$party->phone && $request->customer_phone) {
-            $party->update(['phone' => $request->customer_phone]);
-        }
 
-        if ($user?->marketing_opt_in && !$party->marketing_opt_in) {
+        if (!$party->phone) {
+            $party->update(['phone' => $order->customer_phone]);
+        }
+        if ($user->marketing_opt_in && !$party->marketing_opt_in) {
             $party->setMarketingConsent(true, 'registro_web');
         }
 
-        return $party;
+        $order->update(['customer_party_id' => $party->id]);
+    }
+
+    /** Líneas del carrito con precios actuales; descarta lo que ya no está a la venta. */
+    private function cartLines(): array
+    {
+        $cart = session('cart', []);
+        if (!$cart) {
+            return [];
+        }
+
+        $products = Product::sellable()->where('price', '>', 0)->whereIn('id', array_keys($cart))->get()->keyBy('id');
+        $lines = [];
+
+        foreach ($cart as $id => $item) {
+            $product = $products->get($id);
+            $quantity = min((float) ($item['quantity'] ?? 0), self::MAX_QUANTITY);
+            if (!$product || $quantity <= 0) {
+                unset($cart[$id]);
+                continue;
+            }
+            $lines[] = PreorderService::line($product, $quantity, (float) $product->price) + ['product' => $product];
+        }
+
+        session(['cart' => $cart]);
+
+        return $lines;
+    }
+
+    /** La verificación anti-robots solo se exige si Turnstile está configurado. */
+    private function turnstileSiteKey(): ?string
+    {
+        if (app()->environment('local') || !config('services.turnstile.secret')) {
+            return null;
+        }
+
+        return config('services.turnstile.site_key') ?: null;
+    }
+
+    private function validateTurnstile(Request $request): void
+    {
+        if (!$this->turnstileSiteKey()) {
+            return;
+        }
+
+        $token = $request->input('cf-turnstile-response');
+        $ok = $token && Http::asForm()->timeout(10)
+            ->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
+                'secret' => config('services.turnstile.secret'),
+                'response' => $token,
+                'remoteip' => $request->ip(),
+            ])->json('success');
+
+        if (!$ok) {
+            throw ValidationException::withMessages(['turnstile' => 'Completa la verificación de seguridad e intenta de nuevo.']);
+        }
     }
 }

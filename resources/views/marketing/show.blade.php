@@ -114,7 +114,7 @@
                     <tr>
                         <td class="small">{{ $o->created_at->format('d/m/Y H:i') }}</td>
                         <td class="small">{{ $o->order_number }}</td>
-                        <td class="small">{{ $o->type === 'online' ? 'En línea' : 'TPV' }}</td>
+                        <td class="small">{{ ['online' => 'En línea', 'delivery' => 'Encargo'][$o->type] ?? 'TPV' }}</td>
                         <td class="small">{{ $o->user?->name ?? '—' }}</td>
                         <td class="text-end">{{ $o->items_count }}</td>
                         <td class="text-end">{{ $money($o->total) }}</td>

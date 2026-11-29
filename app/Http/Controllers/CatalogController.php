@@ -30,13 +30,17 @@ class CatalogController extends Controller
 
     public function show(Product $product)
     {
-        $product->load(['mainImage', 'images', 'variants', 'variantAttributes']);
+        // Materias primas y productos inactivos no son públicos
+        abort_unless($product->is_active && !$product->is_raw_material, 404);
+
+        $product->load(['mainImage', 'images', 'variants' => fn ($q) => $q->where('is_active', true)->where('is_raw_material', false), 'variantAttributes']);
         return view('catalog.show', compact('product'));
     }
 
     public function showByBarcode(string $barcode)
     {
         $product = Product::where('is_active', true)
+            ->where('is_raw_material', false)
             ->whereHas('barcodes', fn ($q) => $q->where('barcode', $barcode))
             ->with(['mainImage', 'images'])
             ->first();
