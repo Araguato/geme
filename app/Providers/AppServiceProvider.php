@@ -31,6 +31,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Correo: si la tienda configuró su SMTP, todos los correos salen con su cuenta
+        \App\Services\Mail\MailConfigurator::apply();
+
         Event::listen(Login::class, LogSuccessfulLogin::class);
         Event::listen(Failed::class, LogFailedLogin::class);
 

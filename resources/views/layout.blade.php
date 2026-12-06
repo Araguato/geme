@@ -606,6 +606,9 @@
                                         <a class="dropdown-item" href="{{ route('settings.ai.edit') }}"><i class="bi bi-stars"></i> Inteligencia artificial</a>
                                     </li>
                                     <li>
+                                        <a class="dropdown-item" href="{{ route('settings.mail.edit') }}"><i class="bi bi-envelope-at"></i> Correo (SMTP)</a>
+                                    </li>
+                                    <li>
                                         <a class="dropdown-item" href="{{ route('settings.fiscal.edit') }}"><i class="bi bi-receipt"></i> Medio de emisión fiscal</a>
                                     </li>
                                     <li><hr class="dropdown-divider"></li>

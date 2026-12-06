@@ -43,6 +43,7 @@ use App\Http\Controllers\AccountingDashboardController;
 use App\Http\Controllers\InventoryDashboardController;
 use App\Http\Controllers\SalesReportController;
 use App\Http\Controllers\AiSettingsController;
+use App\Http\Controllers\MailSettingsController;
 use App\Http\Controllers\MarketingController;
 use App\Http\Controllers\OrderVoidController;
 use App\Http\Controllers\DeliveryNoteController;
@@ -294,6 +295,12 @@ Route::middleware(['auth', $adminOnly])->group(function () {
     Route::post('settings/ai', [AiSettingsController::class, 'update'])->name('settings.ai.update');
     Route::post('settings/ai/disable', [AiSettingsController::class, 'disable'])->name('settings.ai.disable');
     Route::post('settings/ai/test', [AiSettingsController::class, 'test'])->middleware('throttle:6,1')->name('settings.ai.test');
+
+    // Correo SMTP propio de la tienda
+    Route::get('settings/mail', [MailSettingsController::class, 'edit'])->name('settings.mail.edit');
+    Route::post('settings/mail', [MailSettingsController::class, 'update'])->name('settings.mail.update');
+    Route::post('settings/mail/disable', [MailSettingsController::class, 'disable'])->name('settings.mail.disable');
+    Route::post('settings/mail/test', [MailSettingsController::class, 'test'])->middleware('throttle:3,1')->name('settings.mail.test');
 
     // Medio de emisión fiscal (desactivado por defecto)
     Route::get('settings/fiscal', [FiscalDocumentController::class, 'edit'])->name('settings.fiscal.edit');

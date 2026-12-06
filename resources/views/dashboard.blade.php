@@ -53,6 +53,7 @@
             ['route' => route('suppliers.index'), 'label' => 'Proveedores', 'icon' => 'bi-truck'],
             ['route' => route('settings.appearance.edit'), 'label' => 'Apariencia', 'icon' => 'bi-palette'],
             ['route' => route('settings.ai.edit'), 'label' => 'Inteligencia artificial', 'icon' => 'bi-stars'],
+            ['route' => route('settings.mail.edit'), 'label' => 'Correo (SMTP)', 'icon' => 'bi-envelope-at'],
         ];
     }
 @endphp

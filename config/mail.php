@@ -17,6 +17,16 @@ return [
     'default' => env('MAIL_MAILER', 'log'),
 
     /*
+    | Cada tienda configura su propio SMTP desde Administración → Correo (SMTP).
+    | allow_private_hosts: permitir un SMTP en red privada (p. ej. un relé interno).
+    |   Desactivado por defecto para que el formulario no sirva para alcanzar servicios
+    |   internos del servidor (SSRF).
+    | support_address: destino de «Reportar problema». Sin valor, el reporte no se envía.
+    */
+    'allow_private_hosts' => (bool) env('MAIL_ALLOW_PRIVATE_HOSTS', false),
+    'support_address' => env('SUPPORT_REPORT_EMAIL'),
+
+    /*
     |--------------------------------------------------------------------------
     | Mailer Configurations
     |--------------------------------------------------------------------------
