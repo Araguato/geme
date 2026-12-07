@@ -6,7 +6,6 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\UserController;
-use App\Http\Controllers\ProductImportExportController;
 use App\Http\Controllers\RecipeController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\SupplierController;
@@ -318,9 +317,11 @@ Route::middleware(['auth', $adminOnly])->group(function () {
     Route::get('backup/database', [BackupController::class, 'create'])->name('backup.database');
 
     // Importación / exportación de productos
-    Route::get('products/export/csv', [ProductImportExportController::class, 'exportCsv'])->name('products.export.csv');
-    Route::get('products/import', [ProductImportExportController::class, 'importForm'])->name('products.import.form');
-    Route::post('products/import', [ProductImportExportController::class, 'import'])->name('products.import');
+    Route::get('catalog/transfer', [\App\Http\Controllers\CatalogTransferController::class, 'index'])->name('catalog.transfer');
+    Route::get('catalog/export', [\App\Http\Controllers\CatalogTransferController::class, 'export'])->name('catalog.export');
+    Route::post('catalog/import', [\App\Http\Controllers\CatalogTransferController::class, 'import'])->name('catalog.import')->middleware('throttle:10,1');
+    Route::redirect('products/export/csv', '/catalog/transfer')->name('products.export.csv');
+    Route::redirect('products/import', '/catalog/transfer')->name('products.import.form');
 });
 
 require __DIR__.'/auth.php';

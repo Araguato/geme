@@ -4,8 +4,8 @@
 <div class="d-flex justify-content-between align-items-center mb-3" id="productsHeader">
     <h1 id="productsTitle">{{ __('ui.products.title') }}</h1>
     <div class="btn-group" role="group" id="productsActions">
-        <a href="{{ route('products.export.csv') }}" class="btn btn-outline-secondary">{{ __('ui.products.export_csv') }}</a>
-        <a href="{{ route('products.import.form') }}" class="btn btn-outline-primary">{{ __('ui.products.import_csv') }}</a>
+        <a href="{{ route('catalog.export') }}" class="btn btn-outline-secondary">{{ __('ui.products.export_csv') }}</a>
+        <a href="{{ route('catalog.transfer') }}" class="btn btn-outline-primary">{{ __('ui.products.import_csv') }}</a>
         <a href="{{ route('products.labels.bulk') }}" class="btn btn-outline-dark">
             <i class="bi bi-printer"></i> Etiquetas
         </a>

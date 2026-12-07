@@ -1,12 +1,15 @@
 FROM php:8.2.35-apache
 
 # Systempakete & PHP-Erweiterungen für Laravel
-RUN apt-get update && apt-get install -y git unzip default-mysql-client \
-    && docker-php-ext-install pdo pdo_mysql \
+RUN apt-get update && apt-get install -y git unzip default-mysql-client libzip-dev \
+    && docker-php-ext-install pdo pdo_mysql zip \
     && rm -rf /var/lib/apt/lists/*
 
 # mod_rewrite aktivieren
 RUN a2enmod rewrite
+
+# Límites de subida (importación de catálogo con imágenes) y tiempo de ejecución
+RUN printf 'upload_max_filesize=64M\npost_max_size=70M\nmemory_limit=256M\nmax_execution_time=300\n' > /usr/local/etc/php/conf.d/geme-uploads.ini
 
 WORKDIR /var/www/html
 
