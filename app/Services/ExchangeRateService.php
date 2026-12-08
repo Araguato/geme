@@ -14,7 +14,7 @@ class ExchangeRateService
         $day = $date instanceof Carbon ? $date->toDateString() : Carbon::parse($date)->toDateString();
 
         $rate = ExchangeRate::query()
-            ->where('rate_date', '<=', $day)
+            ->whereDate('rate_date', '<=', $day)
             ->orderByDesc('rate_date')
             ->value('bs_per_usd');
 
@@ -31,14 +31,19 @@ class ExchangeRateService
         $to = Carbon::parse($dateTo)->startOfDay();
 
         $rates = ExchangeRate::query()
-            ->where('rate_date', '<=', $to->toDateString())
+            ->whereDate('rate_date', '<=', $to->toDateString())
             ->orderBy('rate_date')
             ->get(['rate_date', 'bs_per_usd']);
 
         $lastKnown = null;
         $ratesByDate = [];
         foreach ($rates as $row) {
-            $ratesByDate[$row->rate_date->toDateString()] = (float) $row->bs_per_usd;
+            $key = $row->rate_date->toDateString();
+            $ratesByDate[$key] = (float) $row->bs_per_usd;
+            // Tasa vigente al empezar el rango: la última publicada antes de $from
+            if ($key < $from->toDateString()) {
+                $lastKnown = (float) $row->bs_per_usd;
+            }
         }
 
         $period = CarbonPeriod::create($from, $to);

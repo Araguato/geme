@@ -8,6 +8,7 @@ use App\Models\StockMovement;
 use App\Models\Unit;
 use App\Models\Warehouse;
 use App\Models\Location;
+use App\Services\InventoryBook\MovementClassifier;
 use App\Services\InventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -80,6 +81,7 @@ class StockController extends Controller
             'product_id' => 'required|exists:products,id',
             'type' => 'required|in:in,out,adjustment,transfer',
             'reason' => 'required|string|max:50',
+            'notes' => 'nullable|string|max:255',
             'quantity' => 'required|numeric|min:0',
             'warehouse_id' => 'nullable|exists:warehouses,id',
             'to_warehouse_id' => 'nullable|exists:warehouses,id',
@@ -104,7 +106,13 @@ class StockController extends Controller
         $product = Product::findOrFail($data['product_id']);
         $userId = $request->user()?->id;
 
-        $status = DB::transaction(function () use ($data, $product, $userId) {
+        // Motivo fijo (código del libro de entradas y salidas); un texto libre se convierte y queda como nota
+        [$reasonCode, $freeText] = MovementClassifier::normalizeManualReason($data['type'], $data['reason']);
+        $data['reason'] = $reasonCode;
+        $note = trim(implode(' · ', array_filter([$freeText, $data['notes'] ?? null]))) ?: null;
+
+        $status = DB::transaction(function () use ($data, $product, $userId, $note) {
+            $extra = ['notes' => $note];
             $textUnit = $data['unit'] ?? null;
             $qty = (float) $data['quantity'];
             $type = $data['type'];
@@ -157,23 +165,23 @@ class StockController extends Controller
                 if ($diff == 0) {
                     return "Sin diferencia: la existencia ya era {$current}. No se registró ningún movimiento.";
                 }
-                $this->processStockMovement($product, $warehouseId, $locationId, $diff, 'adjustment', $unitCost, $data['reason'], $data['unit_id'] ?? null, $textUnit, $userId, null, $locationDetails);
+                $this->processStockMovement($product, $warehouseId, $locationId, $diff, 'adjustment', $unitCost, $data['reason'], $data['unit_id'] ?? null, $textUnit, $userId, null, $locationDetails, $extra);
 
                 return 'Ajuste registrado: existencia ' . $current . ' → ' . $qty . ' (' . ($diff > 0 ? '+' : '') . $diff . ').';
             }
 
             if ($type === 'transfer') {
                 // Salida del origen
-                $this->processStockMovement($product, $warehouseId, $locationId, $qty, 'out', $unitCost, $data['reason'], $data['unit_id'] ?? null, $textUnit, $userId, $toWarehouseId, $locationDetails);
+                $this->processStockMovement($product, $warehouseId, $locationId, $qty, 'out', $unitCost, $data['reason'], $data['unit_id'] ?? null, $textUnit, $userId, $toWarehouseId, $locationDetails, $extra + ['reference_type' => 'transfer', 'category' => 'transferencia']);
                 // Entrada al destino (usa el mismo costo promedio del origen)
                 $originItem = StockItem::where('product_id', $product->id)
                     ->where('warehouse_id', $warehouseId)
                     ->where('location_id', $locationId)
                     ->first();
                 $transferCost = $originItem ? (float) $originItem->average_cost : 0;
-                $this->processStockMovement($product, $toWarehouseId, $toLocationId, $qty, 'in', $transferCost, $data['reason'], $data['unit_id'] ?? null, $textUnit, $userId, null, []);
+                $this->processStockMovement($product, $toWarehouseId, $toLocationId, $qty, 'in', $transferCost, $data['reason'], $data['unit_id'] ?? null, $textUnit, $userId, null, [], $extra + ['reference_type' => 'transfer', 'category' => 'transferencia']);
             } else {
-                $this->processStockMovement($product, $warehouseId, $locationId, $qty, $type, $unitCost, $data['reason'], $data['unit_id'] ?? null, $textUnit, $userId, null, $locationDetails);
+                $this->processStockMovement($product, $warehouseId, $locationId, $qty, $type, $unitCost, $data['reason'], $data['unit_id'] ?? null, $textUnit, $userId, null, $locationDetails, $extra);
             }
 
             return 'Ajuste de inventario registrado correctamente.';
@@ -191,7 +199,7 @@ class StockController extends Controller
         }
     }
 
-    private function processStockMovement(Product $product, ?int $warehouseId, ?int $locationId, float $qty, string $type, ?float $unitCost, string $reason, ?int $unitId, ?string $textUnit, ?int $userId, ?int $toWarehouseId, array $locationDetails): void
+    private function processStockMovement(Product $product, ?int $warehouseId, ?int $locationId, float $qty, string $type, ?float $unitCost, string $reason, ?int $unitId, ?string $textUnit, ?int $userId, ?int $toWarehouseId, array $locationDetails, array $extra = []): void
     {
         $stockItem = StockItem::firstOrCreate(
             ['product_id' => $product->id, 'warehouse_id' => $warehouseId, 'location_id' => $locationId],
@@ -257,7 +265,7 @@ class StockController extends Controller
             'reference_type' => 'manual_adjustment',
             'reference_id' => null,
             'performed_by' => $userId,
-        ], $locationDetails));
+        ], $locationDetails, $extra));
 
         InventoryService::syncStockQuantity($product);
     }

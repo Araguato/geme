@@ -47,6 +47,8 @@ class Product extends Model
         'is_price_change_allowed',
         'parent_product_id',
         'variant_attributes',
+        'warranty_months',
+        'requires_serial',
     ];
 
     protected $casts = [
@@ -58,6 +60,8 @@ class Product extends Model
         'is_tax_inclusive' => 'boolean',
         'is_service' => 'boolean',
         'is_price_change_allowed' => 'boolean',
+        'requires_serial' => 'boolean',
+        'warranty_months' => 'integer',
     ];
 
     public function category()
@@ -159,5 +163,15 @@ class Product extends Model
     public function isParent(): bool
     {
         return $this->variants()->exists();
+    }
+
+    /** Meses de garantía: los del producto o, si no tiene, los de su categoría. */
+    public function effectiveWarrantyMonths(): int
+    {
+        if ($this->warranty_months !== null) {
+            return (int) $this->warranty_months;
+        }
+
+        return (int) ($this->category?->warranty_months ?? 0);
     }
 }

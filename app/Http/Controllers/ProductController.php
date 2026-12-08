@@ -148,6 +148,7 @@ class ProductController extends Controller
             'price' => 'required|numeric|min:0',
             'cost' => 'nullable|numeric|min:0',
             'markup_percent' => 'nullable|numeric|min:0',
+            'warranty_months' => 'nullable|integer|min:0|max:120',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif,bmp,heic,heif|max:10240',
             'images' => 'nullable|array',
             'images.*' => 'image|mimes:jpg,jpeg,png,webp,gif,bmp,heic,heif|max:10240',
@@ -177,6 +178,7 @@ class ProductController extends Controller
         $data['is_service'] = $request->boolean('is_service', false);
         $data['is_tax_inclusive'] = $request->boolean('is_tax_inclusive', true);
         $data['is_price_change_allowed'] = $request->boolean('is_price_change_allowed', false);
+        $data['requires_serial'] = $request->boolean('requires_serial', false);
 
         if (!empty($data['sku'])) {
             $data['sku'] = trim($data['sku']);
@@ -272,6 +274,8 @@ class ProductController extends Controller
                         'is_service' => $product->is_service,
                         'is_tax_inclusive' => $product->is_tax_inclusive,
                         'is_price_change_allowed' => $product->is_price_change_allowed,
+                        'warranty_months' => $product->warranty_months,
+                        'requires_serial' => $product->requires_serial,
                         'stock_quantity' => 0,
                         'image_path' => $product->image_path,
                         'variant_attributes' => json_decode($variant['variant_attributes'], true),
@@ -367,6 +371,7 @@ class ProductController extends Controller
             'price' => 'required|numeric|min:0',
             'cost' => 'nullable|numeric|min:0',
             'markup_percent' => 'nullable|numeric|min:0',
+            'warranty_months' => 'nullable|integer|min:0|max:120',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif,bmp,heic,heif|max:10240',
             'images' => 'nullable|array',
             'images.*' => 'image|mimes:jpg,jpeg,png,webp,gif,bmp,heic,heif|max:10240',
@@ -404,6 +409,7 @@ class ProductController extends Controller
         $data['is_service'] = $request->boolean('is_service', false);
         $data['is_tax_inclusive'] = $request->boolean('is_tax_inclusive', true);
         $data['is_price_change_allowed'] = $request->boolean('is_price_change_allowed', false);
+        $data['requires_serial'] = $request->boolean('requires_serial', false);
 
         if (!empty($data['sku'])) {
             $data['sku'] = trim($data['sku']);
@@ -560,6 +566,8 @@ class ProductController extends Controller
                         'is_service' => $product->is_service,
                         'is_tax_inclusive' => $product->is_tax_inclusive,
                         'is_price_change_allowed' => $product->is_price_change_allowed,
+                        'warranty_months' => $product->warranty_months,
+                        'requires_serial' => $product->requires_serial,
                         'stock_quantity' => 0,
                         'image_path' => $product->image_path,
                         'variant_attributes' => json_decode($variantData['variant_attributes'], true),

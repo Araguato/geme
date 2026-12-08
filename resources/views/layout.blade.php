@@ -448,6 +448,9 @@
                                     </li>
                                     <li><hr class="dropdown-divider"></li>
                                     <li class="px-3 text-muted small">Reportes finanzas</li>
+                                    <li>
+                                        <a class="dropdown-item" href="{{ route('inventory-book.index') }}"><i class="bi bi-journal-text"></i> Libro de inventario (entradas y salidas)</a>
+                                    </li>
                                     @if($financesEnabled && $canExpenses)
                                         <li>
                                             <a class="dropdown-item" href="{{ route('finances.reports.monthly') }}">{{ __('ui.nav.finances_report_monthly') }}</a>
@@ -487,6 +490,11 @@
                                     <li>
                                         <a class="dropdown-item" href="{{ route('preorders.index') }}">Pedidos y encargos</a>
                                     </li>
+                                    @if($isAdmin || $isSupervisor || $isCajero || $isVendedor || $isAlmacenista)
+                                        <li>
+                                            <a class="dropdown-item" href="{{ route('rma.index') }}">Garantías y devoluciones</a>
+                                        </li>
+                                    @endif
                                     @if($isAdmin || $isSupervisor || $isContable)
                                         <li>
                                             <a class="dropdown-item" href="{{ route('delivery-notes.index') }}">Notas de entrega</a>
@@ -507,6 +515,16 @@
                                     <li>
                                         <a class="dropdown-item" href="{{ route('products.search') }}">Buscar productos</a>
                                     </li>
+                                    @if($isAlmacenista && !($isAdmin || $isSupervisor || $isCajero || $isVendedor))
+                                        <li>
+                                            <a class="dropdown-item" href="{{ route('rma.index') }}">Garantías y devoluciones</a>
+                                        </li>
+                                    @endif
+                                    @if($isAlmacenista && !($isAdmin || $isSupervisor))
+                                        <li>
+                                            <a class="dropdown-item" href="{{ route('inventory-book.index') }}"><i class="bi bi-journal-text"></i> Libro de inventario</a>
+                                        </li>
+                                    @endif
                                     @if($isAdmin || $isAlmacenista || $isSupervisor)
                                         <li>
                                             <a class="dropdown-item" href="{{ route('inventory.dashboard') }}"><i class="bi bi-speedometer2"></i> Panel de almacén</a>

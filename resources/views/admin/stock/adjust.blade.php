@@ -88,13 +88,13 @@
                 </select>
             </div>
             <div class="col-md-4" id="adj-reason">
-                <label class="form-label">Motivo</label>
-                <input type="text"
-                       name="reason"
-                       class="form-control"
-                       value="{{ old('reason', 'Compra / entrada') }}"
-                       maxlength="50"
-                       required>
+                <label class="form-label" for="reason">Motivo</label>
+                <select name="reason" id="reason" class="form-select" required data-selected="{{ old('reason') }}"></select>
+                <div class="form-text">Define cómo aparece en el libro de entradas y salidas.</div>
+            </div>
+            <div class="col-md-4" id="adj-notes">
+                <label class="form-label" for="notes">Detalle (opcional)</label>
+                <input type="text" name="notes" id="notes" class="form-control" maxlength="255" value="{{ old('notes') }}" placeholder="Ej.: regalo a cliente frecuente, lote vencido">
             </div>
         </div>
 
@@ -299,8 +299,28 @@
             if (productSearchInput) productSearchInput.focus();
         }
 
+        const manualReasons = @json(collect(\App\Services\InventoryBook\MovementClassifier::MANUAL_REASONS)->map(fn ($r) => collect($r)->map(fn ($v) => $v[0])));
+
+        function fillReasons(type) {
+            const select = document.getElementById('reason');
+            const wanted = select.value || select.dataset.selected;
+            select.innerHTML = '';
+            const options = manualReasons[type] || {};
+            const keys = Object.keys(options);
+            if (type === 'out') {
+                select.appendChild(new Option('Elige el motivo de la salida', ''));
+            }
+            keys.forEach(code => select.appendChild(new Option(options[code], code)));
+            if (keys.includes(wanted)) {
+                select.value = wanted;
+            } else if (type !== 'out') {
+                select.value = keys[0];
+            }
+        }
+
         function toggleTransfer() {
             const type = document.getElementById('type').value;
+            fillReasons(type);
             document.getElementById('to-warehouse-wrapper').style.display = type === 'transfer' ? 'block' : 'none';
             document.getElementById('to-location-wrapper').style.display = type === 'transfer' ? 'block' : 'none';
 

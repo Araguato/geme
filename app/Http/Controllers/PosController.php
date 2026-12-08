@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\SalesLocation;
 use App\Services\ExchangeRateService;
+use App\Services\WarrantyService;
 use App\Services\Fiscal\FiscalEmissionService;
 use App\Services\FiscalLedgerService;
 use App\Services\InventoryService;
@@ -80,6 +81,7 @@ class PosController extends Controller
             'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.warehouse_id' => 'nullable|exists:warehouses,id',
             'items.*.location_id' => 'nullable|exists:locations,id',
+            'items.*.serials' => 'nullable|string|max:5000',
             'document_kind' => 'nullable|in:factura,nota_entrega',
             'payment.method' => 'required|in:cash,card,transfer,pagomovil,punto,cashea,other',
             'payment.amount' => 'required|numeric|min:0',
@@ -133,6 +135,10 @@ class PosController extends Controller
                 $lineSubtotal = round($qty * $price, 2);
                 $lineTax = round($lineSubtotal * ($taxRate / 100), 2);
 
+                // Seriales/IMEI: obligatorios (uno por unidad) si el producto los exige
+                $serials = WarrantyService::parseSerials($item['serials'] ?? null);
+                WarrantyService::assertSerials($product, $qty, $serials);
+
                 // La línea guarda de dónde salió realmente el stock, no lo que mandó el formulario
                 $stockItem = InventoryService::consumeSaleItem(
                     $product,
@@ -144,7 +150,7 @@ class PosController extends Controller
                     $shopWarehouseId
                 );
 
-                OrderItem::create([
+                $orderItem = OrderItem::create(array_merge([
                     'order_id' => $order->id,
                     'product_id' => $product->id,
                     'name' => $product->name,
@@ -155,7 +161,9 @@ class PosController extends Controller
                     'total' => $lineSubtotal + $lineTax,
                     'warehouse_id' => $stockItem?->warehouse_id,
                     'location_id' => $stockItem?->location_id,
-                ]);
+                ], WarrantyService::snapshot($product)));
+
+                WarrantyService::attachSerials($orderItem, $serials);
 
                 $subtotal += $lineSubtotal;
                 $tax += $lineTax;
@@ -207,7 +215,7 @@ class PosController extends Controller
 
     public function ticket(Order $order)
     {
-        $order->load(['items.product', 'salesLocation', 'user']);
+        $order->load(['items.product', 'items.serials', 'items.rmaCases', 'salesLocation', 'user']);
         return view('pos.ticket', compact('order'));
     }
 

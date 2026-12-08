@@ -175,6 +175,59 @@ class FiscalLedgerService
         return $entry;
     }
 
+    /**
+     * Asiento de una nota de crédito parcial por devolución de una línea (garantía/RMA).
+     * Importes proporcionales a la línea devuelta: base e IVA con la alícuota de la línea.
+     */
+    public static function recordLineCreditNote(\App\Models\CreditNote $note, Order $order, OrderItem $item, float $amount, array $metadata = []): FiscalLedger
+    {
+        $original = FiscalLedger::where('entry_type', 'salida')
+            ->where('related_type', Order::class)
+            ->where('related_id', $order->id)
+            ->first();
+
+        $lineTotal = (float) $item->total;
+        $ratio = $lineTotal > 0 ? min(1, $amount / $lineTotal) : 0;
+        $tax = round((float) $item->tax_amount * $ratio, 2);
+        $base = round($amount - $tax, 2);
+        $documentDate = now()->toDateString();
+
+        $entry = FiscalLedger::updateOrCreate([
+            'entry_type' => 'salida',
+            'related_id' => $note->id,
+            'related_type' => \App\Models\CreditNote::class,
+        ], array_merge(self::companyFields($documentDate), [
+            'entry_type' => 'salida',
+            'document_date' => $documentDate,
+            'document_type' => 'NOTA_CREDITO',
+            'document_number' => $note->number,
+            'control_number' => $note->number,
+            'affected_document_number' => $note->affected_document_number,
+            'partner_name' => $original?->partner_name ?? ($note->customer_name ?: 'CONSUMIDOR FINAL'),
+            'partner_tax_id' => $original?->partner_tax_id ?? 'V000000000',
+            'currency' => $original?->currency ?? 'USD',
+            'exchange_rate' => $original?->exchange_rate ?? $order->exchange_rate,
+            'taxable_amount' => $tax > 0 ? $base : 0,
+            'exempt_amount' => $tax > 0 ? 0 : round($amount, 2),
+            'exonerated_amount' => 0,
+            'non_subject_amount' => 0,
+            'tax_amount' => $tax,
+            'tax_rate' => $tax > 0 ? (float) $item->tax_rate : 0,
+            'total_amount' => round($amount, 2),
+            'withholding_amount' => 0,
+            'metadata' => array_merge([
+                'source' => 'rma_refund',
+                'reason' => $note->reason,
+                'order_number' => $order->order_number,
+                'order_item_id' => $item->id,
+            ], $metadata),
+        ]));
+
+        FiscalIntegrityService::recalculateLedgerChainFrom($entry->id);
+
+        return $entry;
+    }
+
     private static function companyFields(?string $documentDate): array
     {
         return [

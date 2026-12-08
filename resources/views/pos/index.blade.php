@@ -198,6 +198,7 @@
                                         data-price="{{ $product->price }}"
                                         data-price-editable="{{ ($canChangePrice || $product->is_price_change_allowed) ? '1' : '0' }}"
                                         data-tax-rate="{{ (float) ($product->tax_rate ?? 0) }}"
+                                        data-requires-serial="{{ $product->requires_serial ? '1' : '0' }}"
                                         data-stock-locations='{{ $stockData }}'>
                                     <div class="d-flex justify-content-between">
                                         <span class="fw-medium">{{ $displayName }}</span>
@@ -381,9 +382,12 @@
                 const locationLabel = item.warehouse_name && item.location_name
                     ? `<div class="small text-muted"><i class="bi bi-geo-alt"></i> ${item.warehouse_name}/${item.location_name}</div>`
                     : '';
+                const serialBox = item.requiresSerial
+                    ? `<textarea name="items[${idx}][serials]" class="form-control form-control-sm mt-1 serial-input" data-idx="${idx}" rows="${Math.max(1, Math.min(4, Math.ceil(item.qty) || 1))}" required placeholder="Serial/IMEI: uno por línea (${Math.ceil(item.qty) || 1})">${escapeHtml(item.serials || '')}</textarea>`
+                    : '';
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td>${item.name}${locationLabel}</td>
+                    <td>${item.name}${locationLabel}${serialBox}</td>
                     <td><input type="number" step="0.001" min="0.001" name="items[${idx}][quantity]" class="form-control form-control-sm qty-input" value="${item.qty}" data-idx="${idx}" required></td>
                     <td><input type="number" step="0.01" min="0" name="items[${idx}][unit_price]" class="form-control form-control-sm price-input" value="${item.price.toFixed(2)}" data-idx="${idx}" required ${item.priceEditable ? '' : 'readonly tabindex="-1" title="Precio fijo"'}></td>
                     <td class="line-total">${lineTotal(item).toFixed(2)}</td>
@@ -400,12 +404,20 @@
         updateTotals();
     }
 
+    function escapeHtml(text) {
+        return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function requiresSerial(id) {
+        return document.querySelector(`.product-add-btn[data-id="${id}"]`)?.dataset.requiresSerial === '1';
+    }
+
     function addProductToCart(id, name, price, warehouseId, warehouseName, locationId, locationName, priceEditable, taxRate) {
         const existing = cart.find(i => i.id === id && i.warehouse_id == warehouseId && i.location_id == locationId);
         if (existing) {
             existing.qty += 1;
         } else {
-            cart.push({ id, name, price, qty: 1, warehouse_id: warehouseId, warehouse_name: warehouseName, location_id: locationId, location_name: locationName, priceEditable, taxRate });
+            cart.push({ id, name, price, qty: 1, warehouse_id: warehouseId, warehouse_name: warehouseName, location_id: locationId, location_name: locationName, priceEditable, taxRate, requiresSerial: requiresSerial(id), serials: '' });
         }
         render();
     }
@@ -508,6 +520,11 @@
     });
 
     tbody.addEventListener('input', function(e) {
+        const serialInput = e.target.closest('.serial-input');
+        if (serialInput) {
+            cart[parseInt(serialInput.dataset.idx)].serials = serialInput.value;
+            return;
+        }
         const input = e.target.closest('.qty-input') || e.target.closest('.price-input');
         if (!input) return;
         const idx = parseInt(input.dataset.idx);
@@ -576,6 +593,8 @@
             location_name: loc?.location_name ?? null,
             priceEditable: btn.dataset.priceEditable === '1',
             taxRate: parseFloat(btn.dataset.taxRate) || 0,
+            requiresSerial: btn.dataset.requiresSerial === '1',
+            serials: oldItem.serials || '',
         });
     });
     paymentMethod.value = @json(old('payment.method', 'cash'));

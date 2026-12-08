@@ -24,6 +24,7 @@ class CategoryController extends Controller
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'prep_area' => 'nullable|in:cocina,barra',
+            'warranty_months' => 'nullable|integer|min:0|max:120',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
@@ -32,9 +33,10 @@ class CategoryController extends Controller
 
         $category = new Category();
         $category->name = $data['name'];
-        $category->description = $data['description'];
+        $category->description = $data['description'] ?? null;
         $category->prep_area = $data['prep_area'];
         $category->is_active = $data['is_active'];
+        $category->warranty_months = $data['warranty_months'] ?? null;
 
         if ($request->hasFile('image')) {
             $path = $request->file('image')->store('categories', 'public');
@@ -57,13 +59,15 @@ class CategoryController extends Controller
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'prep_area' => 'nullable|in:cocina,barra',
+            'warranty_months' => 'nullable|integer|min:0|max:120',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
         $category->name = $data['name'];
-        $category->description = $data['description'];
+        $category->description = $data['description'] ?? null;
         $category->prep_area = $request->input('prep_area') ?: 'cocina';
         $category->is_active = $request->boolean('is_active');
+        $category->warranty_months = $data['warranty_months'] ?? null;
 
         if ($request->hasFile('image')) {
             $path = $request->file('image')->store('categories', 'public');

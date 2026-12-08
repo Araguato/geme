@@ -133,6 +133,19 @@
             <input class="form-check-input" type="checkbox" name="is_price_change_allowed" id="is_price_change_allowed" {{ old('is_price_change_allowed', $product->is_price_change_allowed) ? 'checked' : '' }}>
             <label class="form-check-label" for="is_price_change_allowed">Cambio de precio permitido</label>
         </div>
+        <div class="row g-2 mt-2 align-items-end" id="prod-warranty">
+            <div class="col-sm-5 col-md-4">
+                <label class="form-label" for="warranty_months">Garantía (meses)</label>
+                <input type="number" min="0" max="120" step="1" name="warranty_months" id="warranty_months" class="form-control" value="{{ old('warranty_months', $product->warranty_months) }}" placeholder="Usa la de la categoría">
+                <div class="form-text">Vacío: la de la categoría. 0: sin garantía.</div>
+            </div>
+            <div class="col-sm-7 col-md-8">
+                <div class="form-check mb-4">
+                    <input class="form-check-input" type="checkbox" name="requires_serial" id="requires_serial" value="1" {{ old('requires_serial', $product->requires_serial) ? 'checked' : '' }}>
+                    <label class="form-check-label" for="requires_serial">Requiere serial/IMEI al vender (uno por unidad)</label>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div class="border rounded p-3 mb-3" id="prod-barcodes">

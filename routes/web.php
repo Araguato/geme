@@ -8,6 +8,7 @@ use App\Http\Controllers\BackupController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\RecipeController;
 use App\Http\Controllers\StockController;
+use App\Http\Controllers\RmaController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SupplierInvoiceController;
 use App\Http\Controllers\SupplierPaymentController;
@@ -47,6 +48,7 @@ use App\Http\Controllers\MarketingController;
 use App\Http\Controllers\OrderVoidController;
 use App\Http\Controllers\DeliveryNoteController;
 use App\Http\Controllers\SupplierInvoiceProductController;
+use App\Http\Controllers\InventoryBookController;
 use Illuminate\Support\Facades\Route;
 
 // Grupos de roles (misma matriz que el menú en resources/views/layout.blade.php)
@@ -56,6 +58,7 @@ $inventory = 'role:admin|supervisor|almacenista';
 $management = 'role:admin|supervisor';
 $finance = 'role:admin|supervisor|contable';
 $adminOnly = 'role:admin';
+$warranty = 'role:admin|supervisor|cajero|vendedor|almacenista';
 
 Route::get('/', function () {
     return view('welcome');
@@ -159,6 +162,22 @@ Route::middleware(['auth', $management])->group(function () {
     Route::post('pedidos-ajustes', [PreorderController::class, 'settings'])->name('preorders.settings');
 });
 
+// Garantías y devoluciones (RMA). El reembolso lo limita RmaService a admin y supervisor.
+Route::middleware(['auth', $warranty])->group(function () {
+    Route::get('garantias', [RmaController::class, 'index'])->name('rma.index');
+    Route::get('garantias/nueva', [RmaController::class, 'create'])->name('rma.create');
+    Route::post('garantias', [RmaController::class, 'store'])->name('rma.store');
+    Route::get('garantias/{rma}', [RmaController::class, 'show'])->name('rma.show');
+    Route::get('garantias/{rma}/comprobante', [RmaController::class, 'receipt'])->name('rma.receipt');
+    Route::post('garantias/{rma}/revision', [RmaController::class, 'review'])->name('rma.review');
+    Route::post('garantias/{rma}/proveedor', [RmaController::class, 'sendToSupplier'])->name('rma.supplier');
+    Route::post('garantias/{rma}/proveedor-respuesta', [RmaController::class, 'supplierReturn'])->name('rma.supplier-return');
+    Route::post('garantias/{rma}/resolver', [RmaController::class, 'resolve'])->name('rma.resolve');
+    Route::post('garantias/{rma}/entregar', [RmaController::class, 'deliver'])->name('rma.deliver');
+    Route::post('garantias/{rma}/cancelar', [RmaController::class, 'cancel'])->name('rma.cancel');
+    Route::post('ventas/linea/{item}/seriales', [RmaController::class, 'storeSerials'])->name('order-items.serials');
+});
+
 // Anulación de ventas (nota de crédito): solo gerencia
 Route::middleware(['auth', $management])->group(function () {
     Route::post('pos/ticket/{order}/anular', [OrderVoidController::class, 'store'])->name('orders.void');
@@ -168,6 +187,17 @@ Route::middleware(['auth', $management])->group(function () {
 Route::middleware(['auth', $finance])->group(function () {
     Route::get('notas-entrega', [DeliveryNoteController::class, 'index'])->name('delivery-notes.index');
     Route::post('notas-entrega/{order}/facturar', [DeliveryNoteController::class, 'invoice'])->name('delivery-notes.invoice');
+});
+
+// Libro de entradas y salidas de inventario (art. 177 RLISR): consulta para inventario y contabilidad;
+// el cierre lo validan admin/supervisor/contable dentro del controlador y la reapertura solo admin
+Route::middleware(['auth', 'role:admin|supervisor|contable|almacenista'])->group(function () {
+    Route::get('libro-inventario', [InventoryBookController::class, 'index'])->name('inventory-book.index');
+    Route::get('libro-inventario/imprimir', [InventoryBookController::class, 'print'])->name('inventory-book.print');
+    Route::get('libro-inventario/csv', [InventoryBookController::class, 'csv'])->name('inventory-book.csv');
+    Route::get('libro-inventario/csv-detalle', [InventoryBookController::class, 'csvDetail'])->name('inventory-book.csv-detail');
+    Route::post('libro-inventario/cerrar', [InventoryBookController::class, 'close'])->name('inventory-book.close');
+    Route::post('libro-inventario/cierres/{closure}/reabrir', [InventoryBookController::class, 'reopen'])->name('inventory-book.reopen');
 });
 
 // Inventario: catálogo, stock y depósitos

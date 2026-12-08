@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Recipe;
+use App\Models\RmaCase;
 use App\Models\StockItem;
 use App\Models\StockMovement;
 use App\Models\SupplierInvoice;
@@ -170,6 +171,127 @@ class InventoryService
         foreach ($products as $product) {
             self::syncStockQuantity($product);
         }
+    }
+
+    /**
+     * Garantía (RMA): saca de inventario la unidad que se entrega al cliente como cambio.
+     * Rechaza el cambio si no hay existencias (no se deja el stock en negativo).
+     */
+    public static function rmaReplacementOut(Product $product, float $quantity, RmaCase $case, ?int $userId = null): void
+    {
+        if ($quantity <= 0 || $product->is_service) {
+            return;
+        }
+
+        $rows = self::stockRows($product);
+        $available = round((float) $rows->sum('quantity'), 3);
+        if (round($quantity, 3) > $available) {
+            throw ValidationException::withMessages([
+                'resolution' => "{$product->name}: hay {$available} en existencia y el cambio necesita {$quantity}. Carga la mercancía o elige otra resolución.",
+            ]);
+        }
+
+        $remaining = round($quantity, 3);
+        foreach ($rows as $row) {
+            $take = min($remaining, (float) $row->quantity);
+            if ($take <= 0) {
+                continue;
+            }
+            $unitCost = (float) $row->average_cost;
+            $newQty = round((float) $row->quantity - $take, 3);
+            $row->quantity = $newQty;
+            $row->save();
+
+            StockMovement::create([
+                'product_id' => $product->id,
+                'warehouse_id' => $row->warehouse_id,
+                'location_id' => $row->location_id,
+                'unit_id' => $row->unit_id,
+                'movement_date' => now(),
+                'type' => 'out',
+                'reason' => 'rma_replacement',
+                'quantity' => -1 * $take,
+                'unit' => $row->unit,
+                'unit_cost' => $unitCost,
+                'total_cost' => -1 * $take * $unitCost,
+                'running_quantity' => $newQty,
+                'running_average_cost' => $unitCost,
+                'reference_type' => 'rma_case',
+                'reference_id' => $case->id,
+                'performed_by' => $userId,
+            ]);
+
+            $remaining = round($remaining - $take, 3);
+            if ($remaining <= 0) {
+                break;
+            }
+        }
+
+        self::syncStockQuantity($product);
+    }
+
+    /**
+     * Garantía (RMA): devuelve al inventario la unidad recibida (reparada, cambiada por el
+     * proveedor o que no tenía falla), al costo con que salió en la venta. Va a la ubicación
+     * de donde salió o, si no se conoce, al depósito principal.
+     */
+    public static function rmaRestockIn(Product $product, float $quantity, RmaCase $case, ?int $userId = null): void
+    {
+        if ($quantity <= 0 || $product->is_service) {
+            return;
+        }
+
+        $saleOut = $case->order_id
+            ? StockMovement::where('reference_type', 'order')
+                ->where('reference_id', $case->order_id)
+                ->where('product_id', $product->id)
+                ->where('type', 'out')
+                ->orderBy('id')
+                ->first()
+            : null;
+
+        $unitCost = $saleOut ? (float) $saleOut->unit_cost : (float) ($product->cost ?? 0);
+        $warehouseId = $saleOut?->warehouse_id ?? $case->orderItem?->warehouse_id;
+        $locationId = $saleOut?->location_id ?? $case->orderItem?->location_id;
+        if (!$warehouseId || !$locationId) {
+            [$warehouseId, $locationId] = self::defaultLocation();
+        }
+
+        $row = StockItem::where('product_id', $product->id)
+            ->where('warehouse_id', $warehouseId)
+            ->where('location_id', $locationId)
+            ->lockForUpdate()
+            ->first()
+            ?? self::newStockItem($product, $warehouseId, $locationId);
+
+        $oldQty = max(0, (float) $row->quantity);
+        $newQty = round((float) $row->quantity + $quantity, 3);
+        if ($oldQty + $quantity > 0) {
+            $row->average_cost = round((($oldQty * (float) $row->average_cost) + ($quantity * $unitCost)) / ($oldQty + $quantity), 6);
+        }
+        $row->quantity = $newQty;
+        $row->save();
+
+        StockMovement::create([
+            'product_id' => $product->id,
+            'warehouse_id' => $row->warehouse_id,
+            'location_id' => $row->location_id,
+            'unit_id' => $row->unit_id,
+            'movement_date' => now(),
+            'type' => 'in',
+            'reason' => 'rma_restock',
+            'quantity' => $quantity,
+            'unit' => $row->unit,
+            'unit_cost' => $unitCost,
+            'total_cost' => $quantity * $unitCost,
+            'running_quantity' => $newQty,
+            'running_average_cost' => (float) $row->average_cost,
+            'reference_type' => 'rma_case',
+            'reference_id' => $case->id,
+            'performed_by' => $userId,
+        ]);
+
+        self::syncStockQuantity($product);
     }
 
     /**

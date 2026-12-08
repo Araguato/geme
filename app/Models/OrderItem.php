@@ -21,6 +21,12 @@ class OrderItem extends Model
         'total',
         'warehouse_id',
         'location_id',
+        'warranty_months',
+        'warranty_until',
+    ];
+
+    protected $casts = [
+        'warranty_until' => 'date',
     ];
 
     public function order()
@@ -41,5 +47,15 @@ class OrderItem extends Model
     public function debitNoteItems()
     {
         return $this->hasMany(DebitNoteItem::class);
+    }
+
+    public function serials()
+    {
+        return $this->hasMany(OrderItemSerial::class)->orderBy('id');
+    }
+
+    public function rmaCases()
+    {
+        return $this->hasMany(RmaCase::class);
     }
 }

@@ -31,6 +31,11 @@
         </select>
     </div>
     <div class="mb-3">
+        <label class="form-label" for="warranty_months">Garantía por defecto (meses)</label>
+        <input type="number" min="0" max="120" step="1" name="warranty_months" id="warranty_months" class="form-control" value="{{ old('warranty_months') }}" placeholder="Sin garantía">
+        <div class="form-text">Se aplica a los productos de la categoría que no tengan una propia.</div>
+    </div>
+    <div class="mb-3">
         <label class="form-label">Imagen</label>
         <input type="file" name="image" class="form-control" accept="image/*">
         <div class="form-text">Opcional. Imagen para representar la categoría en el menú.</div>

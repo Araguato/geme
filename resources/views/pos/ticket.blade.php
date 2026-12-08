@@ -11,6 +11,9 @@
                         <button class="btn btn-sm btn-outline-secondary" onclick="window.print()">Imprimir</button>
                     </div>
                 </div>
+                @if(session('success') || session('error'))
+                    <div class="px-3 pt-3 d-print-none">@include('rma._flash')</div>
+                @endif
                 <div class="card-body text-center" id="ticket">
                     <h5>{{ $order->salesLocation?->name ?? 'Punto de venta' }}</h5>
                     <p class="mb-1 small text-muted">{{ $order->salesLocation?->address ?? '' }}</p>
@@ -51,9 +54,34 @@
                             </tr>
                         </thead>
                         <tbody>
+                            @php($canWarranty = $order->status === 'completed' && auth()->user()?->hasAnyRole(['admin', 'supervisor', 'cajero', 'vendedor', 'almacenista']))
                             @foreach($order->items as $item)
                                 <tr>
-                                    <td>{{ $item->name }}</td>
+                                    <td>
+                                        {{ $item->name }}
+                                        @if($item->warranty_until)
+                                            <div class="small text-muted">Garantía hasta {{ $item->warranty_until->format('d/m/Y') }}</div>
+                                        @endif
+                                        @if($item->serials->isNotEmpty())
+                                            <div class="small font-monospace">S/N: {{ $item->serials->map(fn ($s) => $s->serial . ($s->status !== 'sold' ? ' (' . \App\Models\OrderItemSerial::STATUS_LABELS[$s->status] . ')' : ''))->implode(', ') }}</div>
+                                        @endif
+                                        @if($canWarranty)
+                                            <div class="d-print-none mt-1">
+                                                @foreach($item->rmaCases as $rmaCase)
+                                                    <a href="{{ route('rma.show', $rmaCase) }}" class="badge text-bg-{{ \App\Models\RmaCase::STATUS_COLORS[$rmaCase->status] ?? 'secondary' }} text-decoration-none">{{ $rmaCase->number }}</a>
+                                                @endforeach
+                                                <a href="{{ route('rma.create', ['order_item_id' => $item->id]) }}" class="btn btn-link btn-sm p-0 small">Recibir en garantía</a>
+                                                @php($missing = $item->product?->requires_serial ? (int) floor((float) $item->quantity) - $item->serials->count() : 0)
+                                                @if($missing > 0)
+                                                    <form method="POST" action="{{ route('order-items.serials', $item) }}" class="input-group input-group-sm mt-1">
+                                                        @csrf
+                                                        <input type="text" name="serials" class="form-control font-monospace" required placeholder="Faltan {{ $missing }} serial(es), separados por coma">
+                                                        <button class="btn btn-outline-secondary">Guardar</button>
+                                                    </form>
+                                                @endif
+                                            </div>
+                                        @endif
+                                    </td>
                                     <td class="text-center">{{ number_format($item->quantity, 2) }}</td>
                                     <td class="text-end">$ {{ number_format($item->unit_price, 2) }}</td>
                                     <td class="text-end">$ {{ number_format($item->total, 2) }}</td>

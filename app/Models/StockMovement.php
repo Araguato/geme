@@ -18,6 +18,8 @@ class StockMovement extends Model
         'movement_date',
         'type',
         'reason',
+        'category',
+        'notes',
         'quantity',
         'unit',
         'unit_cost',
@@ -37,6 +39,14 @@ class StockMovement extends Model
     protected $casts = [
         'movement_date' => 'datetime',
     ];
+
+    /** Cada movimiento nace con su categoría del libro de entradas y salidas. */
+    protected static function booted(): void
+    {
+        static::creating(function (StockMovement $movement) {
+            $movement->category ??= \App\Services\InventoryBook\MovementClassifier::categorize($movement->getAttributes());
+        });
+    }
 
     public function product()
     {

@@ -27,7 +27,11 @@
             <tr>
                 <td>{{ $movement->movement_date->format('Y-m-d H:i') }}</td>
                 <td>{{ strtoupper($movement->type) }}</td>
-                <td>{{ $movement->reason }}</td>
+                <td>
+                    {{ \App\Services\InventoryBook\MovementClassifier::reasonLabel($movement->reason) }}
+                    @if($movement->category)<small class="text-muted d-block">{{ \App\Services\InventoryBook\MovementClassifier::label($movement->category) }}</small>@endif
+                    @if($movement->notes)<small class="d-block">{{ $movement->notes }}</small>@endif
+                </td>
                 <td>
                     {{ $movement->warehouse?->name ?? '—' }}
                     @if($movement->toWarehouse)

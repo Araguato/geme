@@ -487,10 +487,11 @@ class PreorderService
                 $stockItem = InventoryService::consumeSaleItem(
                     $item->product, (float) $item->quantity, null, null, $order, $user->id, $shopWarehouseId
                 );
-                $item->update([
+                // La garantía corre desde la entrega; los seriales se registran en el ticket
+                $item->update(array_merge([
                     'warehouse_id' => $stockItem?->warehouse_id,
                     'location_id' => $stockItem?->location_id,
-                ]);
+                ], WarrantyService::snapshot($item->product)));
             }
 
             self::linkCustomer($order);

@@ -15,6 +15,7 @@ class Category extends Model
         'is_active',
         'prep_area',
         'image_path',
+        'warranty_months',
     ];
 
     public function products()
