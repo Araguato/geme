@@ -19,7 +19,7 @@ return new class extends Migration
             $table->longText('snapshot');
             $table->string('hash', 64);
             $table->foreignId('closed_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->timestamp('closed_at');
+            $table->timestamp('closed_at')->useCurrent();
             $table->foreignId('reopened_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('reopened_at')->nullable();
             $table->string('reopen_reason')->nullable();

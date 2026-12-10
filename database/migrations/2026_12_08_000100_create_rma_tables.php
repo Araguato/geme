@@ -55,7 +55,7 @@ return new class extends Migration
 
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('resolved_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->timestamp('received_at');
+            $table->timestamp('received_at')->useCurrent();
             $table->timestamp('resolved_at')->nullable();
             $table->timestamp('delivered_at')->nullable();
             $table->timestamps();
