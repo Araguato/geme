@@ -91,6 +91,12 @@ class PosController extends Controller
 
         $isCashea = $data['payment']['method'] === 'cashea';
         $isDeliveryNote = ($data['document_kind'] ?? 'factura') === 'nota_entrega';
+        // La nota de entrega (venta sin facturar ese día) es decisión de gerencia, no del cajero.
+        if ($isDeliveryNote && !$request->user()?->hasAnyRole(['admin', 'supervisor'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'document_kind' => 'Solo administración o supervisión pueden vender con nota de entrega.',
+            ]);
+        }
         $orderTotal = 0;
 
         $activeShift = CashShift::activeFor(Auth::user());

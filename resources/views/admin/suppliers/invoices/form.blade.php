@@ -95,6 +95,16 @@
                        value="{{ old('affected_document', $invoice->affected_document) }}"
                        placeholder="Aplica para ND/NC">
             </div>
+            <div class="col-md-3">
+                <label class="form-label">Soporte recibido <x-help title="Soporte recibido" text="Qué papel entregó el proveedor. La mercancía entra al inventario siempre; solo la factura entra al libro de compras. El ticket o la ausencia de papel quedan en la lista de compras sin soporte para el contador." /></label>
+                @php($supportType = old('support_type', $invoice->support_type ?? 'factura'))
+                <select name="support_type" class="form-select">
+                    <option value="factura" @selected($supportType === 'factura')>Factura</option>
+                    <option value="nota_entrega" @selected($supportType === 'nota_entrega')>Nota de entrega (factura pendiente)</option>
+                    <option value="ticket" @selected($supportType === 'ticket')>Solo ticket / punto de venta</option>
+                    <option value="sin_soporte" @selected($supportType === 'sin_soporte')>Sin papel</option>
+                </select>
+            </div>
         </div>
 
         <div class="row g-3 mb-3">

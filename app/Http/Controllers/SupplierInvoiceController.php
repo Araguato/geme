@@ -175,6 +175,7 @@ class SupplierInvoiceController extends Controller
             'control_number' => 'nullable|string|max:100',
             'doc_type' => 'nullable|in:FC,ND,NC',
             'affected_document' => 'nullable|string|max:100',
+            'support_type' => 'nullable|in:factura,nota_entrega,ticket,sin_soporte',
             'date' => 'required|date',
             'due_date' => 'nullable|date',
             'currency' => 'required|string|max:10',
@@ -225,6 +226,7 @@ class SupplierInvoiceController extends Controller
 
         $data['status'] = $data['status'] ?: 'pendiente';
         $data['doc_type'] = $data['doc_type'] ?: 'FC';
+        $data['support_type'] = $data['support_type'] ?? 'factura';
         $data['withholding_amount'] = $data['withholding_amount'] ?? 0;
 
         $items = $data['items'];

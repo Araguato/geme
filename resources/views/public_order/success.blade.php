@@ -7,8 +7,11 @@
     <div class="container text-center">
         <div class="py-5">
             <i class="bi bi-check-circle-fill text-success" style="font-size: 4rem;"></i>
-            <h1 class="display-6 fw-bold mt-4 mb-3">Pedido {{ $order['number'] }} enviado</h1>
+            <h1 class="display-6 fw-bold mt-4 mb-3">{{ ($order['is_presupuesto'] ?? false) ? 'Presupuesto' : 'Pedido' }} {{ $order['number'] }} enviado</h1>
             <p class="lead mb-2">Total estimado: $ {{ number_format($order['total'], 2) }}</p>
+            @if($order['is_presupuesto'] ?? false)
+                <p class="mb-4">Es solo un presupuesto: no reserva mercancía ni genera deuda. Si lo confirma, lo convertimos en pedido.</p>
+            @endif
             @if($whatsappUrl)
                 <p class="mb-4"><strong>Último paso:</strong> avísanos por WhatsApp para confirmar tu número.</p>
                 <a href="{{ $whatsappUrl }}" class="btn btn-success btn-lg" target="_blank" rel="noopener">

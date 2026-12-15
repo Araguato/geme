@@ -27,6 +27,7 @@ class SupplierInvoice extends Model
         'notes',
         'doc_type',
         'affected_document',
+        'support_type',
         'taxable_amount',
         'exempt_amount',
         'withholding_amount',

@@ -200,6 +200,19 @@ class PreorderController extends Controller
         return redirect()->route('preorders.show', $order)->with('success', 'Pedido cancelado.');
     }
 
+    /** Convierte un presupuesto web en pedido: verifica disponibilidad y queda listo para abonos y entrega. */
+    public function convert(Request $request, Order $order)
+    {
+        try {
+            PreorderService::convertPresupuesto($order, $request->user());
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return redirect()->route('preorders.show', $order)
+                ->with('error', collect($e->errors())->flatten()->first());
+        }
+
+        return redirect()->route('preorders.show', $order)->with('success', 'Presupuesto convertido en pedido.');
+    }
+
     private function paymentRules(): array
     {
         return [

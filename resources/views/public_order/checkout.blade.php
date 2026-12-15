@@ -81,7 +81,8 @@
 
                             <div class="col-12 d-flex justify-content-between">
                                 <a href="{{ route('public.cart') }}" class="btn btn-outline-secondary">Volver</a>
-                                <button type="submit" class="btn btn-success btn-lg">Enviar pedido</button>
+                                <button type="submit" name="submit" value="pedido" class="btn btn-success btn-lg">Enviar pedido</button>
+                                <button type="submit" name="submit" value="presupuesto" class="btn btn-outline-secondary btn-lg">Solo pedir presupuesto</button>
                             </div>
                         </form>
                     </div>

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\FiscalLedger;
 use App\Models\Product;
 use App\Models\SupplierInvoice;
 use App\Models\SupplierInvoiceItem;
@@ -99,7 +100,20 @@ class PurchaseService
             $invoice->recalculateTotals();
             $invoice->save();
 
-            FiscalLedgerService::recordPurchase($invoice);
+            // Compra según soporte: solo la factura entra al libro de compras fiscal.
+            // El inventario entró siempre; con ticket o sin papel queda en la lista de sin soporte,
+            // y con nota de entrega del proveedor espera su factura.
+            if (($invoice->support_type ?? 'factura') === 'factura') {
+                FiscalLedgerService::recordPurchase($invoice);
+            } else {
+                // Si al editar cambió el soporte, el asiento anterior del libro se retira.
+                FiscalLedger::where('related_type', SupplierInvoice::class)
+                    ->where('related_id', $invoice->id)
+                    ->each(function (FiscalLedger $entry) {
+                        $entry->delete();
+                    });
+                FiscalIntegrityService::recalculateLedgerChainFrom();
+            }
 
             return $invoice;
         });

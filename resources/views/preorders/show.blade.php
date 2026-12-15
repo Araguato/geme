@@ -16,8 +16,11 @@
 
 @include('preorders._flash')
 
-@if($pending && !$hasShift)
+@if($pending && !$hasShift && !$order->is_presupuesto)
     <div class="alert alert-warning">Para registrar abonos o entregar, <a href="{{ route('pos.index') }}">abre tu turno de caja</a>.</div>
+@endif
+@if($order->is_presupuesto && $pending)
+    <div class="alert alert-info">Este pedido llegó como <strong>presupuesto</strong>: el cliente pidió precio sin comprometerse. Confírmalo con el cliente y conviértelo en pedido.</div>
 @endif
 
 <div class="row g-3 mb-3">
@@ -39,6 +42,12 @@
                         <form method="POST" action="{{ route('preorders.phone', $order) }}">
                             @csrf
                             <button type="submit" class="btn btn-outline-primary btn-sm">Confirmar teléfono</button>
+                        </form>
+                    @endif
+                    @if($pending && $order->is_presupuesto)
+                        <form method="POST" action="{{ route('preorders.convert', $order) }}">
+                            @csrf
+                            <button type="submit" class="btn btn-primary btn-sm">Convertir en pedido</button>
                         </form>
                     @endif
                     @if($order->status === 'completed')

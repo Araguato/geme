@@ -156,6 +156,7 @@ Route::middleware(['auth', $sales])->group(function () {
     Route::post('pedidos/{order}/telefono', [PreorderController::class, 'confirmPhone'])->name('preorders.phone');
     Route::post('pedidos/{order}/abonos', [PreorderController::class, 'payment'])->name('preorders.payment');
     Route::post('pedidos/{order}/entregar', [PreorderController::class, 'deliver'])->name('preorders.deliver');
+    Route::post('pedidos/{order}/convertir', [PreorderController::class, 'convert'])->name('preorders.convert');
     Route::post('pedidos/{order}/cancelar', [PreorderController::class, 'cancel'])->name('preorders.cancel');
 });
 Route::middleware(['auth', $management])->group(function () {

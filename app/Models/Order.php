@@ -44,6 +44,7 @@ class Order extends Model
         'phone_confirmed_at',
         'phone_confirmed_by',
         'marketing_opt_in',
+        'is_presupuesto',
     ];
 
     protected $casts = [
@@ -52,6 +53,7 @@ class Order extends Model
         'voided_at' => 'datetime',
         'invoiced_at' => 'datetime',
         'is_delivery_note' => 'boolean',
+        'is_presupuesto' => 'boolean',
         'due_date' => 'date',
         'ordered_at' => 'datetime',
         'phone_confirmed_at' => 'datetime',

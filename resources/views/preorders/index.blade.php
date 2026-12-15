@@ -45,7 +45,7 @@
                 <tr>
                     <td>
                         <a href="{{ route('preorders.show', $o) }}">{{ $o->order_number }}</a>
-                        <div class="small text-muted">{{ ($o->ordered_at ?? $o->created_at)->format('d/m H:i') }} · {{ $o->type === 'online' ? 'Web' : 'Encargo' }}</div>
+                        <div class="small text-muted">{{ ($o->ordered_at ?? $o->created_at)->format('d/m H:i') }} · {{ $o->type === 'online' ? 'Web' : 'Encargo' }} @if($o->is_presupuesto)<span class="badge text-bg-info">Presupuesto</span>@endif</div>
                     </td>
                     <td class="{{ $late ? 'text-danger fw-bold' : '' }}">{{ $o->due_date?->format('d/m/Y') ?? '—' }}</td>
                     <td>{{ $o->customer_name }}<div class="small text-muted">{{ $o->customer_phone }}</div></td>

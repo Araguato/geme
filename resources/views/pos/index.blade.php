@@ -272,7 +272,9 @@
                             <label class="form-label">Documento</label>
                             <select name="document_kind" class="form-select" id="document-kind">
                                 <option value="factura" @selected(old('document_kind', 'factura') === 'factura')>Factura</option>
-                                <option value="nota_entrega" @selected(old('document_kind') === 'nota_entrega')>Nota de entrega (sin factura)</option>
+                                @if(auth()->user()?->hasAnyRole(['admin', 'supervisor']))
+                                    <option value="nota_entrega" @selected(old('document_kind') === 'nota_entrega')>Nota de entrega (sin factura)</option>
+                                @endif
                             </select>
                         </div>
                         <div class="col-md-4">

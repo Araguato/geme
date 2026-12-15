@@ -110,14 +110,17 @@ class PreorderService
                 'status' => 'pending',
             ]);
 
+            $isPresupuesto = (bool) ($data['is_presupuesto'] ?? false);
+
             $order = Order::create([
-                'order_number' => ($type === 'online' ? 'WEB-' : 'ENC-') . strtoupper(Str::random(8)),
+                'order_number' => ($isPresupuesto ? 'PRES-' : ($type === 'online' ? 'WEB-' : 'ENC-')) . strtoupper(Str::random(8)),
                 'user_id' => $user?->id,
                 'customer_name' => $data['customer_name'],
                 'customer_email' => $data['customer_email'] ?? null,
                 'customer_phone' => $data['customer_phone'],
                 'customer_document' => $data['customer_document'] ?? null,
                 'type' => $type,
+                'is_presupuesto' => $isPresupuesto,
                 'status' => 'pending',
                 'payment_status' => 'pending',
                 'notes' => $data['instructions'] ?? null,
@@ -566,6 +569,32 @@ class PreorderService
 
             self::audit($user, $order, 'preorder_cancelled', "Canceló el pedido {$order->order_number}: {$reason}",
                 ['paid' => $paid]);
+        });
+    }
+
+    /**
+     * Convierte un presupuesto web en pedido: reserva disponibilidad y queda listo para abonos y entrega.
+     */
+    public static function convertPresupuesto(Order $order, ?User $user): Order
+    {
+        return DB::transaction(function () use ($order, $user) {
+            if (!$order->is_presupuesto || $order->status !== 'pending') {
+                throw ValidationException::withMessages([
+                    'order' => 'Solo un presupuesto pendiente se puede convertir en pedido.',
+                ]);
+            }
+
+            foreach ($order->items()->with('product')->get() as $item) {
+                if ($item->product) {
+                    self::assertAvailable($item->product, (float) $item->quantity);
+                }
+            }
+
+            $order->update(['is_presupuesto' => false]);
+
+            self::audit($user, $order, 'presupuesto_convertido', "Convirtió el presupuesto {$order->order_number} en pedido.");
+
+            return $order;
         });
     }
 
