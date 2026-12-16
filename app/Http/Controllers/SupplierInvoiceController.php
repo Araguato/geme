@@ -10,6 +10,7 @@ use App\Models\Unit;
 use App\Models\Supplier;
 use App\Models\SupplierInvoice;
 use App\Models\Warehouse;
+use App\Services\ExchangeRateService;
 use App\Services\PurchaseService;
 use Illuminate\Http\Request;
 
@@ -132,6 +133,7 @@ class SupplierInvoiceController extends Controller
         return view('admin.suppliers.invoices.show', [
             'invoice' => $supplierInvoice,
             'bcvRate' => $bcvRate,
+            'rateHistory' => $this->rateHistory(),
         ]);
     }
 
@@ -139,7 +141,7 @@ class SupplierInvoiceController extends Controller
     protected function rateHistory(): array
     {
         return \App\Models\ExchangeRate::query()
-            ->orderByDesc('rate_date')->limit(400)->get(['rate_date', 'bs_per_usd'])
+            ->orderByDesc('rate_date')->limit(730)->get(['rate_date', 'bs_per_usd'])
             ->mapWithKeys(fn ($r) => [$r->rate_date->toDateString() => (float) $r->bs_per_usd])
             ->all();
     }
@@ -200,8 +202,28 @@ class SupplierInvoiceController extends Controller
             'items.*.total' => 'nullable|numeric|min:0',
         ]);
 
-        // Normalizar montos según moneda y tasa
-        $data['bcv_rate_at_issue'] = $data['bcv_rate_at_issue'] ?? $bcvRate;
+        // Normalizar montos según moneda y tasa de la FECHA DE EMISIÓN (no la fecha de registro)
+        $issueDate = \Carbon\Carbon::parse($data['date'])->toDateString();
+        $today = now()->toDateString();
+        $providedRate = isset($data['bcv_rate_at_issue']) && $data['bcv_rate_at_issue'] !== ''
+            ? (float) $data['bcv_rate_at_issue']
+            : 0.0;
+
+        if ($providedRate > 0) {
+            $data['bcv_rate_at_issue'] = $providedRate;
+        } else {
+            $historicalRecord = ExchangeRateService::getRecordForDate($issueDate);
+            if ($historicalRecord) {
+                $data['bcv_rate_at_issue'] = (float) $historicalRecord->bs_per_usd;
+            } elseif ($data['currency'] === 'VES' && $issueDate < $today) {
+                // No sustituir silenciosamente una factura/ND en Bs de fecha pasada con la tasa de hoy
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'bcv_rate_at_issue' => "No hay tasa BCV registrada para la fecha de emisión ({$issueDate}). Indícala manualmente o importa el histórico en Configuración → Tasa BCV.",
+                ]);
+            } else {
+                $data['bcv_rate_at_issue'] = $bcvRate;
+            }
+        }
 
         if ($data['currency'] === 'VES' && (float) $data['bcv_rate_at_issue'] <= 0) {
             throw \Illuminate\Validation\ValidationException::withMessages([
@@ -224,8 +246,8 @@ class SupplierInvoiceController extends Controller
             $data['amount_bs'] = $amountBs > 0 ? $amountBs : null;
         }
 
-        $data['status'] = $data['status'] ?: 'pendiente';
-        $data['doc_type'] = $data['doc_type'] ?: 'FC';
+        $data['status'] = ($data['status'] ?? null) ?: 'pendiente';
+        $data['doc_type'] = ($data['doc_type'] ?? null) ?: 'FC';
         $data['support_type'] = $data['support_type'] ?? 'factura';
         $data['withholding_amount'] = $data['withholding_amount'] ?? 0;
 

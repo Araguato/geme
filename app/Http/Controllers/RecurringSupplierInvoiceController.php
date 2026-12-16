@@ -6,6 +6,7 @@ use App\Models\RecurringSupplierInvoice;
 use App\Models\Setting;
 use App\Models\Supplier;
 use App\Models\SupplierInvoice;
+use App\Services\ExchangeRateService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -77,7 +78,6 @@ class RecurringSupplierInvoiceController extends Controller
     public function generate(Request $request)
     {
         $today = Carbon::today();
-        $bcvRate = (float) Setting::get('bcv_rate', 0);
 
         $query = RecurringSupplierInvoice::where('is_active', true)
             ->whereDate('next_due_date', '<=', $today);
@@ -89,15 +89,19 @@ class RecurringSupplierInvoiceController extends Controller
         $recurrings = $query->get();
 
         foreach ($recurrings as $recurring) {
+            // Tasa BCV correspondiente a la fecha de emisión/vencimiento de la factura recurrente
+            $issueDate = Carbon::parse($recurring->next_due_date)->toDateString();
+            $rateAtIssue = ExchangeRateService::getRateForDate($issueDate);
+
             $amountUsd = (float) ($recurring->base_amount_usd ?? 0);
             $amountBs = (float) ($recurring->base_amount_bs ?? 0);
 
-            if ($recurring->currency === 'USD' && $amountUsd <= 0 && $amountBs > 0 && $bcvRate > 0) {
-                $amountUsd = $amountBs / $bcvRate;
+            if ($recurring->currency === 'USD' && $amountUsd <= 0 && $amountBs > 0 && $rateAtIssue > 0) {
+                $amountUsd = $amountBs / $rateAtIssue;
             }
 
-            if ($recurring->currency !== 'USD' && $amountBs <= 0 && $amountUsd > 0 && $bcvRate > 0) {
-                $amountBs = $amountUsd * $bcvRate;
+            if ($recurring->currency !== 'USD' && $amountBs <= 0 && $amountUsd > 0 && $rateAtIssue > 0) {
+                $amountBs = $amountUsd * $rateAtIssue;
             }
 
             SupplierInvoice::create([
@@ -105,7 +109,7 @@ class RecurringSupplierInvoiceController extends Controller
                 'invoice_number' => null,
                 'date' => $recurring->next_due_date,
                 'due_date' => $recurring->next_due_date,
-                'bcv_rate_at_issue' => $bcvRate,
+                'bcv_rate_at_issue' => $rateAtIssue,
                 'amount_usd' => $amountUsd,
                 'amount_bs' => $amountBs ?: null,
                 'currency' => $recurring->currency,

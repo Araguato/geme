@@ -61,4 +61,48 @@ class ExchangeRateService
 
         return $out;
     }
+
+    /**
+     * Devuelve el registro más reciente en exchange_rates con fecha <= $date, o null si no hay ninguno.
+     */
+    public static function getRecordForDate($date): ?ExchangeRate
+    {
+        $day = $date instanceof Carbon ? $date->toDateString() : Carbon::parse($date)->toDateString();
+
+        return ExchangeRate::query()
+            ->whereDate('rate_date', '<=', $day)
+            ->orderByDesc('rate_date')
+            ->first();
+    }
+
+    /**
+     * Sincroniza Setting::bcv_rate (tasa vigente del TPV) con la tasa más reciente <= hoy.
+     * Devuelve true si la fecha editada/guardada ($referenceDate) quedó como tasa vigente actual.
+     */
+    public static function syncCurrentSetting(?string $referenceDate = null, $referenceValue = null): bool
+    {
+        $today = Carbon::now()->toDateString();
+        $latestEffective = self::getRecordForDate($today);
+
+        if ($latestEffective) {
+            $isReferenceCurrent = $referenceDate !== null
+                && $latestEffective->rate_date->toDateString() === $referenceDate;
+
+            $effectiveValue = ($isReferenceCurrent && $referenceValue !== null)
+                ? $referenceValue
+                : $latestEffective->bs_per_usd;
+
+            Setting::set('bcv_rate', $effectiveValue);
+
+            return $isReferenceCurrent;
+        }
+
+        if ($referenceValue !== null && (float) Setting::get('bcv_rate', 0) <= 0) {
+            Setting::set('bcv_rate', $referenceValue);
+
+            return true;
+        }
+
+        return false;
+    }
 }

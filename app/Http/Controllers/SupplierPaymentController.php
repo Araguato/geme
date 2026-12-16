@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\SupplierInvoice;
 use App\Models\SupplierPayment;
 use App\Models\Setting;
+use App\Services\ExchangeRateService;
 use Illuminate\Http\Request;
 
 class SupplierPaymentController extends Controller
@@ -28,8 +29,6 @@ class SupplierPaymentController extends Controller
 
     protected function validateData(Request $request): array
     {
-        $bcvRate = (float) Setting::get('bcv_rate', 0);
-
         $data = $request->validate([
             'payment_date' => 'required|date',
             'amount_usd' => 'nullable|numeric|min:0',
@@ -39,7 +38,13 @@ class SupplierPaymentController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        $data['bcv_rate_at_payment'] = $data['bcv_rate_at_payment'] ?? $bcvRate;
+        $providedRate = isset($data['bcv_rate_at_payment']) && $data['bcv_rate_at_payment'] !== ''
+            ? (float) $data['bcv_rate_at_payment']
+            : 0.0;
+
+        $data['bcv_rate_at_payment'] = $providedRate > 0
+            ? $providedRate
+            : ExchangeRateService::getRateForDate($data['payment_date']);
 
         if (empty($data['amount_usd']) && empty($data['amount_bs'])) {
             $data['amount_bs'] = 0; // para que pase la validación numérica, aunque idealmente debemos evitar esto

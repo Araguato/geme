@@ -2,6 +2,8 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
+use App\Services\BcvSyncService;
 use App\Services\LicenseService;
 
 Artisan::command('inspire', function () {
@@ -69,3 +71,44 @@ Artisan::command('fiscal:process-pending', function () {
     $n = \App\Services\Fiscal\FiscalEmissionService::processDue();
     $this->info("Documentos fiscales procesados: {$n}");
 })->purpose('Emite los documentos fiscales pendientes y reintenta los que fallaron');
+
+Artisan::command('bcv:sync {--history=0 : Importar histórico de los últimos N días (ej. 365)} {--force : Sobrescribir también fechas editadas manualmente}', function () {
+    $days = (int) $this->option('history');
+    $force = (bool) $this->option('force');
+
+    $result = $days > 0
+        ? BcvSyncService::syncHistory($days, $force)
+        : BcvSyncService::syncCurrent($force);
+
+    if (!($result['ok'] ?? false)) {
+        $this->error('Error al sincronizar tasa BCV: ' . ($result['error'] ?? 'desconocido'));
+
+        return 1;
+    }
+
+    if ($days > 0) {
+        $this->info(sprintf(
+            'Histórico BCV sincronizado: %d nuevas, %d actualizadas, %d manuales conservadas (última: %s = %s Bs/USD).',
+            $result['imported'] ?? 0,
+            $result['updated'] ?? 0,
+            $result['skipped_manual'] ?? 0,
+            $result['latest_date'] ?? '—',
+            isset($result['latest_rate']) ? number_format((float) $result['latest_rate'], 6, ',', '.') : '—'
+        ));
+    } else {
+        $this->info(sprintf(
+            'Tasa BCV sincronizada (%s): %s = %s Bs/USD%s.',
+            $result['source'] ?? 'api',
+            $result['date'] ?? '—',
+            isset($result['rate']) ? number_format((float) $result['rate'], 6, ',', '.') : '—',
+            !empty($result['skipped_manual']) ? ' (se conservó el valor manual de esa fecha)' : ''
+        ));
+    }
+
+    return 0;
+})->purpose('Sincroniza la tasa oficial del BCV (y opcionalmente el histórico diario)');
+
+Schedule::command('bcv:sync')
+    ->twiceDaily(8, 17)
+    ->timezone('America/Caracas')
+    ->withoutOverlapping();

@@ -11,6 +11,13 @@
     </div>
 @endif
 
+@if(session('error'))
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        {{ session('error') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+@endif
+
 @if($errors->any())
     <div class="alert alert-danger" role="alert">
         <ul class="mb-0">
@@ -28,25 +35,85 @@
     </div>
 @endif
 
-<form action="{{ route('settings.bcv.update') }}" method="POST" class="mt-3" style="max-width: 440px;">
-    @csrf
-    <div class="mb-3">
-        <label for="rate_date" class="form-label">
-            Fecha de la tasa
-            <x-help title="Fecha de vigencia" text="Por defecto es hoy. Puedes elegir una fecha pasada para cargar o corregir el histórico, o una fecha futura si el BCV ya publicó la tasa del próximo día hábil." />
-        </label>
-        <input type="date" id="rate_date" name="rate_date" class="form-control" value="{{ old('rate_date', $today ?? now()->toDateString()) }}" required>
-        <div class="form-text">Si ya existe un registro para esa fecha, se actualizará su valor sin sobrescribir una tasa vigente más reciente del TPV.</div>
+<div class="row g-4 mt-1">
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Registrar o corregir tasa por fecha</h2>
+                <form action="{{ route('settings.bcv.update') }}" method="POST">
+                    @csrf
+                    <div class="mb-3">
+                        <label for="rate_date" class="form-label">
+                            Fecha de la tasa
+                            <x-help title="Fecha de vigencia" text="Por defecto es hoy. Puedes elegir una fecha pasada para cargar o corregir el histórico, o una fecha futura si el BCV ya publicó la tasa del próximo día hábil." />
+                        </label>
+                        <input type="date" id="rate_date" name="rate_date" class="form-control" value="{{ old('rate_date', $today ?? now()->toDateString()) }}" required>
+                        <div class="form-text">Si ya existe un registro para esa fecha, se actualizará su valor sin sobrescribir una tasa vigente más reciente del TPV.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="bcv_rate" class="form-label">
+                            Tasa BCV (Bs / USD)
+                            <x-help title="Tasa BCV del TPV" text="Es la tasa en bolívares por 1 USD que publica el BCV. Acepta hasta 6 decimales. Si guardas una fecha anterior, solo se actualiza el histórico y no cambia la tasa vigente actual del TPV." />
+                        </label>
+                        <input type="number" id="bcv_rate" step="0.000001" min="0.000001" name="bcv_rate" class="form-control" value="{{ old('bcv_rate', $bcvRate) }}" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Guardar tasa</button>
+                </form>
+            </div>
+        </div>
     </div>
-    <div class="mb-3">
-        <label for="bcv_rate" class="form-label">
-            Tasa BCV (Bs / USD)
-            <x-help title="Tasa BCV del TPV" text="Es la tasa en bolívares por 1 USD que publica el BCV. Acepta hasta 6 decimales. Si guardas una fecha anterior, solo se actualiza el histórico y no cambia la tasa vigente actual del TPV." />
-        </label>
-        <input type="number" id="bcv_rate" step="0.000001" min="0.000001" name="bcv_rate" class="form-control" value="{{ old('bcv_rate', $bcvRate) }}" required>
+
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h5 mb-2">Actualización automática BCV</h2>
+                <p class="text-muted small mb-3">
+                    Consulta automáticamente la tasa oficial del BCV (DolarApi con respaldo DolarVZLA).
+                    En sábados, domingos y feriados mantiene automáticamente la última tasa hábil y nunca sobrescribe fechas editadas a mano.
+                </p>
+
+                <form action="{{ route('settings.bcv.auto-sync') }}" method="POST" class="mb-3">
+                    @csrf
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" role="switch" id="bcv_auto_sync" name="bcv_auto_sync" value="1" @checked($autoSyncEnabled ?? true) onchange="this.form.submit()">
+                        <label class="form-check-label" for="bcv_auto_sync">
+                            Actualizar tasa BCV automáticamente todos los días hábiles
+                        </label>
+                    </div>
+                </form>
+
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <form action="{{ route('settings.bcv.sync') }}" method="POST" class="d-inline">
+                        @csrf
+                        <input type="hidden" name="mode" value="current">
+                        <button type="submit" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-arrow-repeat"></i> Sincronizar tasa actual ahora
+                        </button>
+                    </form>
+
+                    <form action="{{ route('settings.bcv.sync') }}" method="POST" class="d-inline">
+                        @csrf
+                        <input type="hidden" name="mode" value="history">
+                        <button type="submit" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-clock-history"></i> Importar histórico (últimos 365 días)
+                        </button>
+                    </form>
+                </div>
+
+                <div class="small text-muted">
+                    @if(!empty($lastSyncAt))
+                        <div><strong>Última sincronización:</strong> {{ \Carbon\Carbon::parse($lastSyncAt)->format('Y-m-d H:i') }} ({{ $lastSyncSource ?: 'api' }})</div>
+                    @else
+                        <div><strong>Última sincronización:</strong> aún no ejecutada.</div>
+                    @endif
+                    @if(!empty($lastSyncError))
+                        <div class="text-danger mt-1"><strong>Último aviso:</strong> {{ $lastSyncError }}</div>
+                    @endif
+                </div>
+            </div>
+        </div>
     </div>
-    <button type="submit" class="btn btn-primary">Guardar tasa</button>
-</form>
+</div>
 
 @if(isset($rates) && $rates->count() > 0)
     <hr class="my-4">
@@ -68,6 +135,7 @@
                             <thead>
                             <tr>
                                 <th>Fecha</th>
+                                <th>Origen</th>
                                 <th class="text-end">Bs / USD</th>
                                 <th class="text-end">Acción</th>
                             </tr>
@@ -78,9 +146,17 @@
                                     $rowDate = $row->rate_date instanceof \Carbon\CarbonInterface
                                         ? $row->rate_date->format('Y-m-d')
                                         : substr((string) $row->rate_date, 0, 10);
+                                    $isManual = ($row->source ?? 'manual') === 'manual';
                                 @endphp
                                 <tr>
                                     <td>{{ $rowDate }}</td>
+                                    <td>
+                                        @if($isManual)
+                                            <span class="badge bg-secondary">Manual</span>
+                                        @else
+                                            <span class="badge bg-success">BCV auto</span>
+                                        @endif
+                                    </td>
                                     <td class="text-end">{{ number_format((float) $row->bs_per_usd, 6, ',', '.') }}</td>
                                     <td class="text-end">
                                         <button

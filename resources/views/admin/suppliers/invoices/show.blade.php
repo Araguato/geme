@@ -180,8 +180,8 @@
     <form action="{{ route('supplier-invoices.payments.store', $invoice) }}" method="POST" class="row g-3 mt-1">
         @csrf
         <div class="col-md-3">
-            <label class="form-label">Fecha *</label>
-            <input type="date" name="payment_date" class="form-control" required
+            <label class="form-label">Fecha de pago *</label>
+            <input type="date" name="payment_date" id="payment-date" class="form-control" required
                    value="{{ now()->format('Y-m-d') }}">
         </div>
         <div class="col-md-3">
@@ -191,12 +191,13 @@
         <div class="col-md-3">
             <label class="form-label">Monto en Bs</label>
             <input type="number" name="amount_bs" step="0.01" min="0" class="form-control">
-            <div class="form-text">BCV actual: {{ number_format($bcvRate, 6, ",", ".") }} Bs / USD</div>
+            <div class="form-text">BCV hoy: {{ number_format($bcvRate, 6, ",", ".") }} Bs / USD</div>
         </div>
         <div class="col-md-3">
-            <label class="form-label">BCV usado</label>
-            <input type="number" name="bcv_rate_at_payment" step="0.000001" min="0" class="form-control"
+            <label class="form-label">BCV fecha de pago</label>
+            <input type="number" name="bcv_rate_at_payment" id="payment-rate" step="0.000001" min="0" class="form-control"
                    value="{{ $bcvRate }}">
+            <div class="form-text" id="payment-rate-hint">Se sugiere según la fecha de pago.</div>
         </div>
         <div class="col-md-4">
             <label class="form-label">Método</label>
@@ -220,3 +221,36 @@
         </div>
     </form>
 @endsection
+
+@push('scripts')
+<script>
+    (function () {
+        const rateHistory = @json($rateHistory ?? []);
+        const todayIso = @json(now()->toDateString());
+        const dateInput = document.getElementById('payment-date');
+        const rateInput = document.getElementById('payment-rate');
+        const hint = document.getElementById('payment-rate-hint');
+        if (!dateInput || !rateInput || !hint) return;
+
+        let edited = false;
+        rateInput.addEventListener('input', () => { edited = true; });
+        dateInput.addEventListener('change', () => {
+            if (edited) return;
+            const selected = dateInput.value;
+            const dates = Object.keys(rateHistory).filter((d) => d <= selected).sort();
+            if (!dates.length) {
+                if (selected && selected < todayIso) rateInput.value = '';
+                hint.className = 'form-text text-warning';
+                hint.textContent = 'Sin tasa BCV guardada para ' + selected + ': indícala manualmente.';
+                return;
+            }
+            const d = dates[dates.length - 1];
+            rateInput.value = rateHistory[d];
+            hint.className = 'form-text';
+            hint.textContent = d === selected
+                ? 'Tasa BCV del ' + d + '.'
+                : 'Tasa BCV vigente para ' + selected + ' (publicada el ' + d + ').';
+        });
+    })();
+</script>
+@endpush

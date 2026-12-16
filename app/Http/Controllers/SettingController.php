@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\ExchangeRate;
 use App\Models\Setting;
+use App\Services\BcvSyncService;
+use App\Services\ExchangeRateService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
 class SettingController extends Controller
@@ -32,15 +35,27 @@ class SettingController extends Controller
 
         $bcvRate = Setting::get('bcv_rate');
         $today = now()->toDateString();
+        $autoSyncEnabled = BcvSyncService::isAutoSyncEnabled();
+        $lastSyncAt = Setting::get(BcvSyncService::LAST_SYNC_AT_SETTING, '');
+        $lastSyncSource = Setting::get(BcvSyncService::LAST_SYNC_SOURCE_SETTING, '');
+        $lastSyncError = Setting::get(BcvSyncService::LAST_SYNC_ERROR_SETTING, '');
 
         $rates = ExchangeRate::query()
             ->orderByDesc('rate_date')
             ->limit(90)
-            ->get(['rate_date', 'bs_per_usd'])
+            ->get(['rate_date', 'bs_per_usd', 'source'])
             ->reverse()
             ->values();
 
-        return view('settings.bcv', compact('bcvRate', 'rates', 'today'));
+        return view('settings.bcv', compact(
+            'bcvRate',
+            'rates',
+            'today',
+            'autoSyncEnabled',
+            'lastSyncAt',
+            'lastSyncSource',
+            'lastSyncError'
+        ));
     }
 
     public function updateBcv(Request $request)
@@ -68,22 +83,7 @@ class SettingController extends Controller
 
         // Sincronizar la tasa vigente del TPV (Setting::bcv_rate) con la más reciente <= hoy,
         // para que cargar o corregir fechas pasadas (o futuras) no sobrescriba la tasa activa de hoy.
-        $latestEffective = ExchangeRate::query()
-            ->whereDate('rate_date', '<=', $today)
-            ->orderByDesc('rate_date')
-            ->first();
-
-        $updatedCurrent = false;
-        if ($latestEffective) {
-            $effectiveValue = $latestEffective->rate_date->toDateString() === $rateDate
-                ? $data['bcv_rate']
-                : $latestEffective->bs_per_usd;
-            Setting::set('bcv_rate', $effectiveValue);
-            $updatedCurrent = ($latestEffective->rate_date->toDateString() === $rateDate);
-        } elseif ((float) Setting::get('bcv_rate', 0) <= 0) {
-            Setting::set('bcv_rate', $data['bcv_rate']);
-            $updatedCurrent = true;
-        }
+        $updatedCurrent = ExchangeRateService::syncCurrentSetting($rateDate, $data['bcv_rate']);
 
         $formattedRate = number_format((float) $data['bcv_rate'], 6, ',', '.');
         $message = $updatedCurrent
@@ -91,6 +91,63 @@ class SettingController extends Controller
             : "Tasa BCV para {$rateDate} guardada ({$formattedRate} Bs/USD). La tasa vigente del TPV se mantiene sin cambios.";
 
         return redirect()->route('settings.bcv.edit')->with('success', $message);
+    }
+
+    public function syncBcv(Request $request)
+    {
+        $this->authorizeBcv();
+
+        $mode = $request->input('mode', 'current');
+        $force = $request->boolean('force');
+
+        $result = $mode === 'history'
+            ? BcvSyncService::syncHistory(365, $force)
+            : BcvSyncService::syncCurrent($force);
+
+        Cache::forget('bcv_auto_sync_cooldown');
+
+        if (!($result['ok'] ?? false)) {
+            return redirect()->route('settings.bcv.edit')
+                ->with('error', 'No se pudo sincronizar la tasa BCV: ' . ($result['error'] ?? 'error desconocido'));
+        }
+
+        if ($mode === 'history') {
+            $imported = (int) ($result['imported'] ?? 0);
+            $updated = (int) ($result['updated'] ?? 0);
+            $skipped = (int) ($result['skipped_manual'] ?? 0);
+            $msg = "Histórico BCV importado: {$imported} fechas nuevas, {$updated} actualizadas";
+            if ($skipped > 0) {
+                $msg .= " y {$skipped} ediciones manuales conservadas";
+            }
+            $msg .= '.';
+
+            return redirect()->route('settings.bcv.edit')->with('success', $msg);
+        }
+
+        $formatted = number_format((float) ($result['rate'] ?? 0), 6, ',', '.');
+        $date = $result['date'] ?? now()->toDateString();
+        $source = $result['source'] ?? 'api';
+        $msg = !empty($result['skipped_manual'])
+            ? "Consulta BCV ({$source}) del {$date}: {$formatted} Bs/USD. Se conservó el valor editado manualmente para esa fecha."
+            : "Tasa BCV sincronizada desde {$source}: {$date} = {$formatted} Bs/USD.";
+
+        return redirect()->route('settings.bcv.edit')->with('success', $msg);
+    }
+
+    public function toggleBcvAutoSync(Request $request)
+    {
+        $this->authorizeBcv();
+
+        $enabled = $request->boolean('bcv_auto_sync');
+        Setting::set(BcvSyncService::AUTO_SYNC_SETTING, $enabled ? '1' : '0');
+        Cache::forget('bcv_auto_sync_cooldown');
+
+        return redirect()->route('settings.bcv.edit')->with(
+            'success',
+            $enabled
+                ? 'Actualización automática de la tasa BCV activada.'
+                : 'Actualización automática de la tasa BCV desactivada (solo carga manual).'
+        );
     }
 
     public function editAppearance()

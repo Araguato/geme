@@ -254,6 +254,8 @@ Route::middleware(['auth', $finance])->group(function () {
     // Tasa BCV
     Route::get('settings/bcv', [SettingController::class, 'editBcv'])->name('settings.bcv.edit');
     Route::post('settings/bcv', [SettingController::class, 'updateBcv'])->name('settings.bcv.update');
+    Route::post('settings/bcv/sync', [SettingController::class, 'syncBcv'])->name('settings.bcv.sync');
+    Route::post('settings/bcv/auto-sync', [SettingController::class, 'toggleBcvAutoSync'])->name('settings.bcv.auto-sync');
 
     // Finanzmodul: gastos y consumos (solo si está activado en settings)
     Route::get('finances', [ExpenseController::class, 'index'])->name('finances.index');

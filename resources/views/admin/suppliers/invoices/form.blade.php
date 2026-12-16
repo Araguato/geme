@@ -58,7 +58,7 @@
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label">Fecha *</label>
+                <label class="form-label">Fecha de emisión *</label>
                 <input type="date" name="date" id="invoice-date" class="form-control" required
                        value="{{ old('date', optional($invoice->date)->format('Y-m-d') ?? now()->format('Y-m-d')) }}">
             </div>
@@ -125,7 +125,7 @@
                 <label class="form-label">Monto en Bs</label>
                 <input type="number" name="amount_bs" step="0.01" min="0" class="form-control"
                        value="{{ old('amount_bs', $invoice->amount_bs) }}">
-                <div class="form-text">BCV actual: {{ number_format($bcvRate, 6, ",", ".") }} Bs / USD</div>
+                <div class="form-text">Se convierte con la tasa de emisión (BCV hoy: {{ number_format($bcvRate, 6, ",", ".") }})</div>
             </div>
             <div class="col-md-2">
                 <label class="form-label">Retenciones</label>
@@ -144,11 +144,14 @@
         </div>
 
         <div class="row g-3 mb-3">
-            <div class="col-md-3">
-                <label class="form-label">Tasa BCV de la fecha de emisión <x-help title="Tasa de la fecha de emisión" text="Es la tasa del día en que el proveedor emitió la factura, no la de hoy. Se sugiere desde el histórico y no cambia los precios de venta ni la tasa del TPV." /></label>
-                <input type="number" name="bcv_rate_at_issue" id="invoice-rate" step="0.000001" min="0" class="form-control"
-                       value="{{ old('bcv_rate_at_issue', $invoice->bcv_rate_at_issue ?: $bcvRate) }}">
-                <div class="form-text" id="rate-hint">Solo vale para esta factura: no cambia la tasa del TPV ni los precios de venta.</div>
+            <div class="col-md-4">
+                <label class="form-label">Tasa BCV de la fecha de emisión <x-help title="Tasa de la fecha de emisión" text="Es la tasa del día en que el proveedor emitió la factura o nota de débito, no la fecha en que cargas la cuenta por pagar. Se toma del histórico BCV y no cambia la tasa del TPV." /></label>
+                <div class="input-group">
+                    <input type="number" name="bcv_rate_at_issue" id="invoice-rate" step="0.000001" min="0" class="form-control"
+                           value="{{ old('bcv_rate_at_issue', $invoice->bcv_rate_at_issue ?: $bcvRate) }}">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="apply-date-rate" title="Buscar la tasa BCV vigente para la fecha de emisión">Usar BCV de fecha</button>
+                </div>
+                <div class="form-text" id="rate-hint">Solo vale para este documento: no cambia la tasa del TPV ni los precios de venta.</div>
             </div>
             <div class="col-md-3">
                 <label class="form-label">Fuente de la tasa</label>
@@ -448,24 +451,56 @@
             itemsBody.querySelectorAll('tr').forEach(updateStockNote);
         }
 
-        // La tasa se sugiere según la fecha de emisión (histórico de Divisas); si se escribe a mano no se pisa
+        // La tasa se sugiere según la fecha de emisión (histórico BCV); nunca deja silenciosamente la tasa de hoy para una fecha pasada sin histórico
         const rateHistory = @json($rateHistory ?? []);
+        const todayIso = @json(now()->toDateString());
         const dateInput = document.getElementById('invoice-date');
         const rateInput = document.getElementById('invoice-rate');
+        const applyDateRateBtn = document.getElementById('apply-date-rate');
         let rateEdited = {{ $invoice->exists ? 'true' : 'false' }};
         rateInput.addEventListener('input', () => { rateEdited = true; updateSummary(); });
         document.getElementById('invoice-currency').addEventListener('change', updateSummary);
-        dateInput.addEventListener('change', () => {
+
+        function applyRateForIssueDate(forceApply) {
             const hint = document.getElementById('rate-hint');
-            const dates = Object.keys(rateHistory).filter((d) => d <= dateInput.value).sort();
-            if (rateEdited || !dates.length) {
-                if (!rateEdited) hint.textContent = 'No hay tasa guardada para esa fecha: escríbela tal como figura en la factura. Solo vale para esta factura.';
+            const selectedDate = dateInput.value;
+            const dates = Object.keys(rateHistory).filter((d) => d <= selectedDate).sort();
+
+            if (!dates.length) {
+                if (forceApply || !rateEdited) {
+                    if (selectedDate && selectedDate < todayIso) {
+                        rateInput.value = '';
+                        updateSummary();
+                    }
+                    hint.className = 'form-text text-warning fw-semibold';
+                    hint.textContent = 'No hay tasa BCV guardada para ' + selectedDate + ': escríbela tal como figura en la factura/ND o importa el histórico en Configuración → Tasa BCV.';
+                }
                 return;
             }
-            const d = dates[dates.length - 1];
-            rateInput.value = rateHistory[d];
-            hint.textContent = 'Tasa del ' + d + ' tomada de Divisas. Solo vale para esta factura: no cambia la tasa del TPV.';
+
+            const matchedDate = dates[dates.length - 1];
+            const matchedRate = rateHistory[matchedDate];
+
+            if (!forceApply && rateEdited) {
+                if (Math.abs((parseFloat(rateInput.value) || 0) - matchedRate) > 0.000001) {
+                    hint.className = 'form-text text-info';
+                    hint.textContent = 'En el histórico BCV la tasa vigente para ' + selectedDate + ' es ' + matchedRate + ' (del ' + matchedDate + '). Pulsa "Usar BCV de fecha" si deseas aplicarla.';
+                }
+                return;
+            }
+
+            rateInput.value = matchedRate;
+            hint.className = 'form-text';
+            hint.textContent = matchedDate === selectedDate
+                ? 'Tasa BCV del ' + matchedDate + ' (fecha de emisión). Solo vale para este documento: no cambia la tasa del TPV.'
+                : 'Tasa BCV vigente para ' + selectedDate + ' (última hábil publicada el ' + matchedDate + '). No cambia la tasa del TPV.';
             updateSummary();
+        }
+
+        dateInput.addEventListener('change', () => applyRateForIssueDate(false));
+        applyDateRateBtn?.addEventListener('click', () => {
+            rateEdited = false;
+            applyRateForIssueDate(true);
         });
 
         // Lo que entra al inventario: piezas y costo por pieza (en USD)
