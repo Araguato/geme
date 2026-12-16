@@ -176,7 +176,7 @@ class LicenseService
         $now = CarbonImmutable::now();
         $payload = [
             'v' => 1,
-            'product' => (string) config('license.product', 'WAWI'),
+            'product' => (string) config('license.product', 'GEME'),
             'type' => $type,
             'hwid' => $hwidHash ?: $this->hwidHash(),
             'issued_at' => $now->toIso8601String(),

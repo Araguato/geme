@@ -1,4 +1,4 @@
-# Deploy-Notizen WaWi
+# Deploy-Notizen GEME
 
 Dieses Dokument hält fest, welche Änderungen (insbesondere an der Datenbank) zu welchem Deploy gehören.
 
