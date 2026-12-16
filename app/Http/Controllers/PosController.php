@@ -45,6 +45,7 @@ class PosController extends Controller
         $casheaInitial = 0;
         $casheaFinanced = 0;
         $totalReceived = 0;
+        $cashBsTotal = 0;
         if ($activeShift) {
             $payments = Payment::where('cash_shift_id', $activeShift->id)->get();
             foreach ($payments as $payment) {
@@ -52,6 +53,9 @@ class PosController extends Controller
                 $amount = (float) $payment->amount;
                 $paymentSummary[$method] = ($paymentSummary[$method] ?? 0) + $amount;
                 $totalReceived += $amount;
+                if ($method === 'cash_bs') {
+                    $cashBsTotal += (float) ($payment->amount_bs ?? 0);
+                }
                 if ($method === 'cashea') {
                     $casheaInitial += $amount;
                     $casheaFinanced += (float) ($payment->cashea_financed_amount ?? 0);
@@ -65,7 +69,7 @@ class PosController extends Controller
 
         return view('pos.index', compact(
             'activeShift', 'products', 'customers', 'salesLocations',
-            'paymentSummary', 'casheaInitial', 'casheaFinanced', 'totalReceived',
+            'paymentSummary', 'casheaInitial', 'casheaFinanced', 'totalReceived', 'cashBsTotal',
             'shopWarehouseId', 'canChangePrice'
         ));
     }
@@ -83,13 +87,40 @@ class PosController extends Controller
             'items.*.location_id' => 'nullable|exists:locations,id',
             'items.*.serials' => 'nullable|string|max:5000',
             'document_kind' => 'nullable|in:factura,nota_entrega',
-            'payment.method' => 'required|in:cash,card,transfer,pagomovil,punto,cashea,other',
-            'payment.amount' => 'required|numeric|min:0',
+            'payments' => 'nullable|array|min:1|max:5',
+            'payments.*.method' => 'required_with:payments|in:cash,cash_bs,card,transfer,pagomovil,punto,cashea,other',
+            'payments.*.amount' => 'nullable|numeric|min:0',
+            'payments.*.amount_bs' => 'nullable|numeric|min:0',
+            'payments.*.reference' => 'nullable|string|max:255',
+            'payment.method' => 'required_without:payments|in:cash,card,transfer,pagomovil,punto,cashea,other',
+            'payment.amount' => 'required_without:payments|numeric|min:0',
             'payment.reference' => 'nullable|string|max:255',
             'payment.cashea_initial_percentage' => 'nullable|required_if:payment.method,cashea|numeric|min:0|max:100',
         ]);
 
-        $isCashea = $data['payment']['method'] === 'cashea';
+        // Pago mixto: la forma nueva es `payments` (una fila por forma de pago); `payment`
+        // singular se acepta por compatibilidad con clientes y pruebas existentes y siempre
+        // cobra el total, como hasta ahora.
+        $isLegacyPayment = !$request->filled('payments');
+        $paymentsList = $isLegacyPayment
+            ? [$data['payment']]
+            : $request->input('payments');
+
+        foreach ($paymentsList as $i => $row) {
+            if (($row['method'] ?? '') === 'cash_bs' && (float) ($row['amount_bs'] ?? 0) <= 0) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    "payments.$i.amount_bs" => 'El pago en efectivo Bs necesita el monto en bolívares.',
+                ]);
+            }
+        }
+
+        if (count($paymentsList) > 1 && collect($paymentsList)->contains(fn ($row) => ($row['method'] ?? '') === 'cashea')) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'payments' => 'Cashea se cobra sola: no se puede mezclar con otras formas de pago.',
+            ]);
+        }
+
+        $isCashea = collect($paymentsList)->contains(fn ($row) => ($row['method'] ?? '') === 'cashea');
         $isDeliveryNote = ($data['document_kind'] ?? 'factura') === 'nota_entrega';
         // La nota de entrega (venta sin facturar ese día) es decisión de gerencia, no del cajero.
         if ($isDeliveryNote && !$request->user()?->hasAnyRole(['admin', 'supervisor'])) {
@@ -107,7 +138,7 @@ class PosController extends Controller
         $canChangePrice = $this->canChangePrice();
         $shopWarehouseId = $activeShift->salesLocation?->warehouse_id;
 
-        $order = DB::transaction(function () use ($data, $activeShift, $isCashea, $isDeliveryNote, $canChangePrice, $shopWarehouseId) {
+        $order = DB::transaction(function () use ($data, $activeShift, $isCashea, $isDeliveryNote, $canChangePrice, $shopWarehouseId, $paymentsList, $isLegacyPayment) {
             $order = Order::create([
                 'order_number' => $this->generateOrderNumber(),
                 'user_id' => Auth::id(),
@@ -183,25 +214,62 @@ class PosController extends Controller
                 'total' => $total,
             ]);
 
-            // Lo cobrado es el total calculado aquí: solo Cashea cobra una parte
-            $paymentData = [
-                'order_id' => $order->id,
-                'cash_shift_id' => $activeShift->id,
-                'method' => $data['payment']['method'],
-                'amount' => $total,
-                'reference' => $data['payment']['reference'] ?? null,
-            ];
+            $rate = (float) (ExchangeRateService::getRateForDate(now()) ?: 0);
 
-            if ($isCashea) {
-                $percentage = (float) ($data['payment']['cashea_initial_percentage'] ?? 0);
-                $initialAmount = round($total * ($percentage / 100), 2);
-                $financedAmount = round($total - $initialAmount, 2);
-                $paymentData['amount'] = $initialAmount;
-                $paymentData['cashea_initial_percentage'] = $percentage;
-                $paymentData['cashea_financed_amount'] = $financedAmount;
+            // Lo cobrado es el total calculado aquí. Con pago mixto, la suma de las
+            // filas debe cuadrar con el total; la forma antigua siempre cobra el total.
+            if (!$isLegacyPayment) {
+                $sum = round(collect($paymentsList)->sum(function ($row) use ($rate) {
+                    if (($row['method'] ?? '') === 'cash_bs' && $rate > 0) {
+                        return (float) ($row['amount'] ?? 0) > 0
+                            ? (float) $row['amount']
+                            : round((float) ($row['amount_bs'] ?? 0) / $rate, 2);
+                    }
+
+                    return (float) ($row['amount'] ?? 0);
+                }), 2);
+                if (abs($sum - $total) > 0.01) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'payments' => 'La suma de los pagos ($ ' . number_format($sum, 2) . ') no cuadra con el total de la venta ($ ' . number_format($total, 2) . ').',
+                    ]);
+                }
+            } elseif (count($paymentsList) === 1 && ($paymentsList[0]['method'] ?? '') !== 'cashea') {
+                $paymentsList[0]['amount'] = $total;
             }
 
-            Payment::create($paymentData);
+            foreach ($paymentsList as $row) {
+                $paymentData = [
+                    'order_id' => $order->id,
+                    'cash_shift_id' => $activeShift->id,
+                    'method' => $row['method'],
+                    'amount' => (float) ($row['amount'] ?? 0),
+                    'reference' => $row['reference'] ?? null,
+                ];
+
+                if ($row['method'] === 'cash_bs') {
+                    if ($rate <= 0) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            'payments' => 'No hay tasa BCV del día para cobrar en efectivo Bs.',
+                        ]);
+                    }
+                    $paymentData['amount'] = (float) ($row['amount'] ?? 0) > 0
+                        ? (float) $row['amount']
+                        : round((float) $row['amount_bs'] / $rate, 2);
+                    $paymentData['amount_bs'] = (float) $row['amount_bs'];
+                    $paymentData['exchange_rate'] = $rate;
+                }
+
+                if ($row['method'] === 'cashea') {
+                    $percentage = (float) ($row['cashea_initial_percentage'] ?? 0);
+                    $initialAmount = round($total * ($percentage / 100), 2);
+                    $financedAmount = round($total - $initialAmount, 2);
+                    $paymentData['amount'] = $initialAmount;
+                    $paymentData['cashea_initial_percentage'] = $percentage;
+                    $paymentData['cashea_financed_amount'] = $financedAmount;
+                }
+
+                Payment::create($paymentData);
+            }
 
             return $order;
         });

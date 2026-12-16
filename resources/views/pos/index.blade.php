@@ -83,9 +83,35 @@
             </div>
             <form action="{{ route('cash-shifts.close') }}" method="POST" class="row g-3">
                 @csrf
-                <div class="col-auto">
-                    <label class="form-label">Monto final en caja</label>
-                    <input type="number" step="0.01" min="0" name="closing_amount" class="form-control" required>
+                @php
+                    $expected = \App\Http\Controllers\CashShiftController::expectedByMethod($activeShift);
+                @endphp
+                <div class="col-12 small text-body-secondary">
+                    Cuenta cada forma de pago; GEME compara contra lo esperado y calcula la diferencia.
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label">Efectivo $ <span class="text-body-secondary">(esperado $ {{ number_format($expected['cash'], 2) }})</span></label>
+                    <input type="number" step="0.01" min="0" name="counted_cash" class="form-control" placeholder="Contado">
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label">Efectivo Bs <span class="text-body-secondary">(esperado Bs {{ number_format($expected['cash_bs'], 2, ',', '.') }})</span></label>
+                    <input type="number" step="0.01" min="0" name="counted_cash_bs" class="form-control" placeholder="Contado">
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label">Punto <span class="text-body-secondary">(esperado $ {{ number_format($expected['punto'], 2) }})</span></label>
+                    <input type="number" step="0.01" min="0" name="counted_punto" class="form-control" placeholder="Contado">
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label">PagoMóvil/Transf. <span class="text-body-secondary">(esperado $ {{ number_format($expected['pagomovil'], 2) }})</span></label>
+                    <input type="number" step="0.01" min="0" name="counted_pagomovil" class="form-control" placeholder="Contado">
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label">Cashea inicial <span class="text-body-secondary">(esperado $ {{ number_format($expected['cashea'], 2) }})</span></label>
+                    <input type="number" step="0.01" min="0" name="counted_cashea" class="form-control" placeholder="Contado">
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label">Otro <span class="text-body-secondary">(esperado $ {{ number_format($expected['other'], 2) }})</span></label>
+                    <input type="number" step="0.01" min="0" name="counted_other" class="form-control" placeholder="Contado">
                 </div>
                 <div class="col-auto d-flex align-items-end">
                     <button type="submit" class="btn btn-warning">Cerrar caja</button>
@@ -101,6 +127,12 @@
                     <div class="p-2 rounded border" style="background: rgba(0,0,0,0.03);">
                         <div class="text-body-secondary">Dólares físicos</div>
                         <div class="fw-semibold">$ {{ number_format($paymentSummary['cash'] ?? 0, 2) }}</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="p-2 rounded border" style="background: rgba(0,0,0,0.03);">
+                        <div class="text-body-secondary">Efectivo Bs</div>
+                        <div class="fw-semibold">Bs {{ number_format($cashBsTotal ?? 0, 2, ',', '.') }}</div>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
@@ -267,7 +299,7 @@
                     </div>
                 </div>
                 <div class="card-footer" id="posPayment">
-                    <div class="row g-3">
+                    <div class="row g-3 payment-row">
                         <div class="col-md-4">
                             <label class="form-label">Documento</label>
                             <select name="document_kind" class="form-select" id="document-kind">
@@ -279,8 +311,9 @@
                         </div>
                         <div class="col-md-4">
                             <label class="form-label">Método de pago</label>
-                            <select name="payment[method]" class="form-select" id="payment-method" required>
+                            <select name="payments[0][method]" class="form-select payment-method" required>
                                 <option value="cash">Efectivo / Dólares físicos</option>
+                                <option value="cash_bs">Efectivo Bs</option>
                                 <option value="card">Punto de venta</option>
                                 <option value="pagomovil">PagoMóvil</option>
                                 <option value="transfer">Transferencia</option>
@@ -288,18 +321,28 @@
                                 <option value="other">Otro</option>
                             </select>
                         </div>
-                        <div class="col-md-4">
-                            <label class="form-label">Monto a cobrar</label>
-                            <input type="number" step="0.01" min="0" name="payment[amount]" id="payment-amount" class="form-control" readonly tabindex="-1" required>
+                        <div class="col-md-4 payment-amount-col">
+                            <label class="form-label">Monto a cobrar ($)</label>
+                            <input type="number" step="0.01" min="0" name="payments[0][amount]" class="form-control payment-amount" required>
                         </div>
-                        <div class="col-md-4 d-none" id="cashea-percentage-wrapper">
+                        <div class="col-md-4 d-none payment-amount-bs-col">
+                            <label class="form-label">Monto a cobrar (Bs)</label>
+                            <input type="number" step="0.01" min="0" name="payments[0][amount_bs]" class="form-control payment-amount-bs">
+                        </div>
+                        <div class="col-md-4 d-none cashea-percentage-wrapper">
                             <label class="form-label">Inicial Cashea (%)</label>
-                            <input type="number" step="0.01" min="0" max="100" name="payment[cashea_initial_percentage]" id="cashea-initial-percentage" class="form-control" placeholder="Ej: 25" value="{{ old('payment.cashea_initial_percentage') }}">
+                            <input type="number" step="0.01" min="0" max="100" name="payments[0][cashea_initial_percentage]" class="form-control cashea-initial-percentage" placeholder="Ej: 25">
                         </div>
-                        <div class="col-md-4" id="payment-reference-wrapper">
+                        <div class="col-md-4">
                             <label class="form-label">Referencia</label>
-                            <input type="text" name="payment[reference]" class="form-control" placeholder="Número de operación" value="{{ old('payment.reference') }}">
+                            <input type="text" name="payments[0][reference]" class="form-control" placeholder="Número de operación">
                         </div>
+                    </div>
+
+                    <div id="extra-payments"></div>
+                    <div class="d-flex justify-content-between align-items-center mt-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="add-payment-row">+ Agregar forma de pago</button>
+                        <div class="small" id="payments-remaining"></div>
                     </div>
                     <button type="submit" class="btn btn-success mt-3 w-100">Finalizar venta</button>
                 </div>
@@ -359,9 +402,12 @@
     const cart = [];
     const tbody = document.querySelector('#cart-table tbody');
     const totalEl = document.getElementById('cart-total');
-    const paymentAmount = document.getElementById('payment-amount');
     const emptyRow = document.getElementById('empty-row');
     let pendingAddProduct = null;
+    @php
+        $bsRate = \App\Services\ExchangeRateService::getRateForDate(now());
+    @endphp
+    const bsRate = @json((float) $bsRate);
 
     // Igual que en el servidor: el impuesto de cada línea se suma al total
     function lineTotal(item) {
@@ -372,7 +418,7 @@
     function updateTotals() {
         const total = cart.reduce((sum, item) => sum + lineTotal(item), 0);
         totalEl.textContent = '$ ' + total.toFixed(2);
-        syncPaymentAmount(total);
+        updatePaymentsSummary();
     }
 
     function render() {
@@ -556,27 +602,123 @@
     const customerSelect = document.getElementById('customer-select');
     const customerNameInput = document.getElementById('customer-name-input');
     const customerRifText = document.getElementById('customer-rif-text');
-    const paymentMethod = document.getElementById('payment-method');
-    const casheaWrapper = document.getElementById('cashea-percentage-wrapper');
-    const casheaPercentage = document.getElementById('cashea-initial-percentage');
-    const referenceWrapper = document.getElementById('payment-reference-wrapper');
 
-    function updateCasheaFields() {
-        const isCashea = paymentMethod.value === 'cashea';
-        casheaWrapper.classList.toggle('d-none', !isCashea);
-        casheaPercentage.required = isCashea;
-        referenceWrapper.classList.toggle('d-none', isCashea);
-        updateTotals();
+    // ---- Pago mixto: filas dinámicas de forma de pago ----
+    const extraPayments = document.getElementById('extra-payments');
+    const addPaymentRowBtn = document.getElementById('add-payment-row');
+    const paymentsRemaining = document.getElementById('payments-remaining');
+    let paymentRowIndex = 1;
+
+    const METHOD_LABELS = {
+        cash: 'Efectivo / Dólares físicos',
+        cash_bs: 'Efectivo Bs',
+        card: 'Punto de venta',
+        pagomovil: 'PagoMóvil',
+        transfer: 'Transferencia',
+        cashea: 'Cashea',
+        other: 'Otro',
+    };
+
+    function paymentRows() {
+        return Array.from(document.querySelectorAll('#pos-form .payment-row'));
     }
 
-    // Se cobra el total de la venta; con Cashea, solo la inicial
-    function syncPaymentAmount(total) {
-        const percentage = paymentMethod.value === 'cashea' ? (parseFloat(casheaPercentage.value) || 0) : 100;
-        paymentAmount.value = (Math.round(total * percentage) / 100).toFixed(2);
+    function rowUsdAmount(row) {
+        const method = row.querySelector('.payment-method').value;
+        if (method === 'cash_bs' && bsRate > 0) {
+            return Math.round(((parseFloat(row.querySelector('.payment-amount-bs').value) || 0) / bsRate) * 100) / 100;
+        }
+        return parseFloat(row.querySelector('.payment-amount').value) || 0;
     }
 
-    paymentMethod.addEventListener('change', updateCasheaFields);
-    casheaPercentage.addEventListener('input', updateTotals);
+    function updatePaymentsSummary() {
+        const rows = paymentRows();
+        const casheaRow = rows.find(r => r.querySelector('.payment-method').value === 'cashea');
+        addPaymentRowBtn.classList.toggle('d-none', rows.length >= 5 || casheaRow !== undefined);
+
+        let totalUsd = 0;
+        rows.forEach(row => {
+            const method = row.querySelector('.payment-method').value;
+            row.querySelector('.payment-amount-bs-col').classList.toggle('d-none', method !== 'cash_bs');
+            row.querySelector('.payment-amount-col').classList.toggle('d-none', method === 'cash_bs' && bsRate > 0);
+            row.querySelector('.cashea-percentage-wrapper').classList.toggle('d-none', method !== 'cashea');
+            if (method === 'cash_bs' && bsRate > 0) {
+                row.querySelector('.payment-amount').value = rowUsdAmount(row).toFixed(2);
+            }
+            totalUsd += rowUsdAmount(row);
+        });
+
+        const total = cart.reduce((sum, item) => sum + lineTotal(item), 0);
+        if (rows.length === 1) {
+            if (rows[0].querySelector('.payment-method').value === 'cashea') {
+                const pct = parseFloat(rows[0].querySelector('.cashea-initial-percentage').value) || 0;
+                rows[0].querySelector('.payment-amount').value = (Math.round(total * pct) / 100).toFixed(2);
+            } else if (rows[0].querySelector('.payment-method').value !== 'cash_bs') {
+                rows[0].querySelector('.payment-amount').value = total.toFixed(2);
+            }
+        }
+
+        const diff = Math.round((total - totalUsd) * 100) / 100;
+        paymentsRemaining.classList.toggle('text-danger', Math.abs(diff) > 0.005);
+        paymentsRemaining.classList.toggle('text-success', Math.abs(diff) <= 0.005 && rows.length > 1);
+        paymentsRemaining.textContent = rows.length > 1
+            ? (Math.abs(diff) <= 0.005 ? 'Cuadra con el total' : 'Falta: $ ' + diff.toFixed(2))
+            : '';
+        return total;
+    }
+
+    function addPaymentRow() {
+        const i = paymentRowIndex++;
+        const div = document.createElement('div');
+        div.className = 'row g-3 mt-0 payment-row';
+        div.innerHTML = `
+            <div class="col-md-4">
+                <label class="form-label">Método de pago</label>
+                <select name="payments[${i}][method]" class="form-select payment-method" required>
+                    ${Object.entries(METHOD_LABELS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
+                </select>
+            </div>
+            <div class="col-md-4 payment-amount-col">
+                <label class="form-label">Monto a cobrar ($)</label>
+                <input type="number" step="0.01" min="0" name="payments[${i}][amount]" class="form-control payment-amount" required>
+            </div>
+            <div class="col-md-4 d-none payment-amount-bs-col">
+                <label class="form-label">Monto a cobrar (Bs)</label>
+                <input type="number" step="0.01" min="0" name="payments[${i}][amount_bs]" class="form-control payment-amount-bs">
+            </div>
+            <div class="col-md-4 d-none cashea-percentage-wrapper">
+                <label class="form-label">Inicial Cashea (%)</label>
+                <input type="number" step="0.01" min="0" max="100" name="payments[${i}][cashea_initial_percentage]" class="form-control cashea-initial-percentage" placeholder="Ej: 25">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Referencia</label>
+                <input type="text" name="payments[${i}][reference]" class="form-control" placeholder="Número de operación">
+            </div>
+            <div class="col-12 text-end">
+                <button type="button" class="btn btn-outline-danger btn-sm remove-payment-row">Quitar esta forma de pago</button>
+            </div>`;
+        extraPayments.appendChild(div);
+        bindPaymentRow(div);
+        updatePaymentsSummary();
+    }
+
+    function bindPaymentRow(row) {
+        row.querySelector('.payment-method').addEventListener('change', () => {
+            updatePaymentsSummary();
+            updateTotals();
+        });
+        row.querySelector('.payment-amount').addEventListener('input', updatePaymentsSummary);
+        row.querySelector('.payment-amount-bs').addEventListener('input', updatePaymentsSummary);
+        row.querySelector('.cashea-initial-percentage')?.addEventListener('input', updatePaymentsSummary);
+        row.querySelector('.remove-payment-row').addEventListener('click', () => {
+            row.remove();
+            updatePaymentsSummary();
+            updateTotals();
+        });
+    }
+
+    document.querySelectorAll('#pos-form .payment-row').forEach(bindPaymentRow);
+    addPaymentRowBtn.addEventListener('click', addPaymentRow);
 
     // Si el servidor rechazó la venta, se recupera el carrito para poder corregirla
     Object.values(@json(old('items', []))).forEach(oldItem => {
@@ -599,9 +741,8 @@
             serials: oldItem.serials || '',
         });
     });
-    paymentMethod.value = @json(old('payment.method', 'cash'));
     render();
-    updateCasheaFields();
+    updatePaymentsSummary();
 
     function updateCustomerInfo() {
         const option = customerSelect.options[customerSelect.selectedIndex];

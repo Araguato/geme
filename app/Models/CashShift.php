@@ -17,11 +17,25 @@ class CashShift extends Model
         'opening_amount',
         'closing_amount',
         'is_active',
+        'counted_cash',
+        'counted_cash_bs',
+        'counted_punto',
+        'counted_pagomovil',
+        'counted_cashea',
+        'counted_other',
+        'difference',
     ];
 
     protected $casts = [
         'opened_at' => 'datetime',
         'closed_at' => 'datetime',
+        'counted_cash' => 'float',
+        'counted_cash_bs' => 'float',
+        'counted_punto' => 'float',
+        'counted_pagomovil' => 'float',
+        'counted_cashea' => 'float',
+        'counted_other' => 'float',
+        'difference' => 'float',
     ];
 
     /**
