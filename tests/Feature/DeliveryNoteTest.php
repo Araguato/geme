@@ -58,9 +58,10 @@ class DeliveryNoteTest extends TestCase
         return CashShift::create(['user_id' => $user->id, 'sales_location_id' => $this->shop->id, 'opened_at' => now(), 'opening_amount' => 0, 'is_active' => true]);
     }
 
-    private function sellNote(User $cashier, float $qty = 2): Order
+    private function sellNote(User $seller, float $qty = 2): Order
     {
-        $this->actingAs($cashier)->post('/pos', [
+        // La venta con nota de entrega es decisión de gerencia (admin o supervisor)
+        $this->actingAs($seller)->post('/pos', [
             'document_kind' => 'nota_entrega',
             'items' => [['product_id' => $this->product->id, 'quantity' => $qty, 'unit_price' => 10]],
             'payment' => ['method' => 'cash', 'amount' => $qty * 10],
@@ -72,10 +73,10 @@ class DeliveryNoteTest extends TestCase
     public function test_delivery_note_moves_stock_and_cash_but_is_not_fiscal(): void
     {
         Setting::set('fiscal_provider', 'sandbox');
-        $cashier = $this->user('cajero');
-        $this->openShift($cashier);
+        $supervisor = $this->user('supervisor');
+        $this->openShift($supervisor);
 
-        $order = $this->sellNote($cashier, 2);
+        $order = $this->sellNote($supervisor, 2);
 
         $this->assertTrue($order->is_delivery_note);
         $this->assertStringStartsWith('NE-', $order->delivery_note_number);
@@ -106,9 +107,9 @@ class DeliveryNoteTest extends TestCase
     public function test_invoicing_a_delivery_note_creates_the_ledger_entry_and_fiscal_document(): void
     {
         Setting::set('fiscal_provider', 'sandbox');
-        $cashier = $this->user('cajero');
-        $this->openShift($cashier);
-        $order = $this->sellNote($cashier);
+        $supervisor = $this->user('supervisor');
+        $this->openShift($supervisor);
+        $order = $this->sellNote($supervisor);
 
         $admin = $this->user('admin');
         $this->actingAs($admin)->get(route('delivery-notes.index'))->assertOk()->assertSee($order->delivery_note_number);
@@ -130,11 +131,23 @@ class DeliveryNoteTest extends TestCase
         $this->actingAs($admin)->get(route('delivery-notes.index'))->assertOk();
     }
 
-    public function test_cashier_cannot_invoice_or_list_delivery_notes(): void
+    public function test_cashier_cannot_sell_with_delivery_note_nor_invoice_or_list_them(): void
     {
         $cashier = $this->user('cajero');
         $this->openShift($cashier);
-        $order = $this->sellNote($cashier);
+
+        // El cajero no puede vender con nota de entrega
+        $this->actingAs($cashier)->post('/pos', [
+            'document_kind' => 'nota_entrega',
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1, 'unit_price' => 10]],
+            'payment' => ['method' => 'cash', 'amount' => 10],
+        ])->assertSessionHasErrors('document_kind');
+        $this->assertSame(0, Order::count());
+
+        // Una nota de entrega creada por gerencia tampoco la factura ni la lista el cajero
+        $supervisor = $this->user('supervisor');
+        $this->openShift($supervisor);
+        $order = $this->sellNote($supervisor);
 
         $this->actingAs($cashier)->get(route('delivery-notes.index'))->assertForbidden();
         $this->actingAs($cashier)->post(route('delivery-notes.invoice', $order))->assertForbidden();

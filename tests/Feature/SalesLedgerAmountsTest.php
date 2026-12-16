@@ -70,10 +70,17 @@ class SalesLedgerAmountsTest extends TestCase
         // Asiento como lo dejaba el fallo antiguo: base y exento en 0
         $entry->forceFill(['taxable_amount' => 0, 'exempt_amount' => 0, 'exchange_rate' => 917.7751])->save();
 
-        $this->artisan('fiscal:repair-sales-ledger')->assertSuccessful();
+        // El comando se ejecuta directamente por su clase (CommandTester) para no depender
+        // del registro de Artisan, que en el proceso de pruebas solo funciona en la
+        // primera aplicación creada. En producción cada `php artisan` es un proceso nuevo.
+        $command = $this->app->make(\App\Console\Commands\RepairSalesLedger::class);
+        $command->setLaravel($this->app);
+        $tester = new \Symfony\Component\Console\Tester\CommandTester($command);
+
+        $this->assertSame(0, $tester->execute([]));
         $this->assertEquals(0, (float) $entry->fresh()->taxable_amount, 'sin --apply no cambia nada');
 
-        $this->artisan('fiscal:repair-sales-ledger', ['--apply' => true])->assertSuccessful();
+        $this->assertSame(0, $tester->execute(['--apply' => true]));
         $entry->refresh();
         $this->assertEquals(20.00, (float) $entry->taxable_amount);
         $this->assertEquals(5.00, (float) $entry->exempt_amount);

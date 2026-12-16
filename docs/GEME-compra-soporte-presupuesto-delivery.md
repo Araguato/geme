@@ -37,3 +37,9 @@
 1. `php artisan migrate --force`
 2. Revisar: registrar una compra con soporte "Solo ticket" y verificar que no entra al libro de compras; vender en caja como cajero (sin opción de nota de entrega) y como admin; enviar un presupuesto web y convertirlo.
 3. Ampliar `tests/Feature` (FiscalLedger, Pos, Preorder) con los tres casos antes de desplegar.
+
+## 6. Ajustes tras la primera corrida de pruebas (15-12-2026)
+
+- `submit` del checkout pasó a `nullable` con valor por defecto `pedido` (las pruebas y cualquier cliente antiguo que publique el formulario siguen funcionando).
+- `DeliveryNoteTest`: las ventas con nota de entrega ahora las hace un supervisor, y `test_cashier_cannot_invoice_or_list_delivery_notes` verifica además que el cajero no pueda vender con nota de entrega por la ruta directa (renombrado a `test_cashier_cannot_sell_with_delivery_note_nor_invoice_or_list_them`).
+- Fallos ajenos a este cambio, de entorno local: `ZipArchive` no encontrado (habilitar la extensión `zip` de PHP en php.ini) y `fiscal:repair-sales-ledger` no encontrado por el test (`RepairSalesLedger.php` existe en `app/Console/Commands`; verificar `php artisan list | Select-String repair`).

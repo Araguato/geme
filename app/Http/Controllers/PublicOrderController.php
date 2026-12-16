@@ -108,7 +108,7 @@ class PublicOrderController extends Controller
             'city' => 'nullable|string|max:100',
             'due_date' => 'nullable|date|after_or_equal:today',
             'instructions' => 'nullable|string|max:1000',
-            'submit' => 'required|in:pedido,presupuesto',
+            'submit' => 'nullable|in:pedido,presupuesto',
             'privacy' => 'accepted',
             'marketing_opt_in' => 'nullable|boolean',
         ], [
@@ -141,7 +141,7 @@ class PublicOrderController extends Controller
         }
         $data['customer_document'] = $document;
         // Presupuesto: misma pantalla, sin compromiso de compra. El personal lo convierte en pedido.
-        $data['is_presupuesto'] = $data['submit'] === 'presupuesto';
+        $data['is_presupuesto'] = ($data['submit'] ?? 'pedido') === 'presupuesto';
 
         $order = PreorderService::create($data, array_map(fn ($l) => collect($l)->except('product')->all(), $lines), 'online');
 
