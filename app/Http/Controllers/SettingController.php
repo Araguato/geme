@@ -31,6 +31,7 @@ class SettingController extends Controller
         $this->authorizeBcv();
 
         $bcvRate = Setting::get('bcv_rate');
+        $today = now()->toDateString();
 
         $rates = ExchangeRate::query()
             ->orderByDesc('rate_date')
@@ -39,7 +40,7 @@ class SettingController extends Controller
             ->reverse()
             ->values();
 
-        return view('settings.bcv', compact('bcvRate', 'rates'));
+        return view('settings.bcv', compact('bcvRate', 'rates', 'today'));
     }
 
     public function updateBcv(Request $request)
@@ -47,13 +48,17 @@ class SettingController extends Controller
         $this->authorizeBcv();
 
         $data = $request->validate([
+            'rate_date' => 'nullable|date',
             'bcv_rate' => 'required|numeric|min:0.000001',
         ]);
 
-        Setting::set('bcv_rate', $data['bcv_rate']);
+        $today = now()->toDateString();
+        $rateDate = !empty($data['rate_date'])
+            ? \Carbon\Carbon::parse($data['rate_date'])->toDateString()
+            : $today;
 
         ExchangeRate::updateOrCreate(
-            ['rate_date' => now()->toDateString()],
+            ['rate_date' => $rateDate],
             [
                 'bs_per_usd' => $data['bcv_rate'],
                 'source' => 'manual',
@@ -61,7 +66,31 @@ class SettingController extends Controller
             ]
         );
 
-        return redirect()->route('settings.bcv.edit');
+        // Sincronizar la tasa vigente del TPV (Setting::bcv_rate) con la más reciente <= hoy,
+        // para que cargar o corregir fechas pasadas (o futuras) no sobrescriba la tasa activa de hoy.
+        $latestEffective = ExchangeRate::query()
+            ->whereDate('rate_date', '<=', $today)
+            ->orderByDesc('rate_date')
+            ->first();
+
+        $updatedCurrent = false;
+        if ($latestEffective) {
+            $effectiveValue = $latestEffective->rate_date->toDateString() === $rateDate
+                ? $data['bcv_rate']
+                : $latestEffective->bs_per_usd;
+            Setting::set('bcv_rate', $effectiveValue);
+            $updatedCurrent = ($latestEffective->rate_date->toDateString() === $rateDate);
+        } elseif ((float) Setting::get('bcv_rate', 0) <= 0) {
+            Setting::set('bcv_rate', $data['bcv_rate']);
+            $updatedCurrent = true;
+        }
+
+        $formattedRate = number_format((float) $data['bcv_rate'], 6, ',', '.');
+        $message = $updatedCurrent
+            ? "Tasa BCV para {$rateDate} guardada ({$formattedRate} Bs/USD) y aplicada como tasa vigente."
+            : "Tasa BCV para {$rateDate} guardada ({$formattedRate} Bs/USD). La tasa vigente del TPV se mantiene sin cambios.";
+
+        return redirect()->route('settings.bcv.edit')->with('success', $message);
     }
 
     public function editAppearance()
