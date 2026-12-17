@@ -13,9 +13,15 @@ class Category extends Model
         'name',
         'description',
         'is_active',
+        'show_in_catalog',
         'prep_area',
         'image_path',
         'warranty_months',
+    ];
+
+    protected $casts = [
+        'is_active' => 'boolean',
+        'show_in_catalog' => 'boolean',
     ];
 
     public function products()

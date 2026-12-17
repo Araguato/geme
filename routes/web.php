@@ -205,9 +205,11 @@ Route::middleware(['auth', 'role:admin|supervisor|contable|almacenista'])->group
 // Inventario: catálogo, stock y depósitos
 Route::middleware(['auth', $inventory])->group(function () {
     Route::resource('categories', CategoryController::class)->except(['show']);
+    Route::patch('categories/{category}/toggle-catalog', [CategoryController::class, 'toggleCatalog'])->name('categories.toggle-catalog');
     Route::get('products/prices/edit', [ProductController::class, 'bulkPriceEdit'])->name('products.prices.edit');
     Route::post('products/prices/update', [ProductController::class, 'bulkPriceUpdate'])->name('products.prices.update');
     Route::resource('products', ProductController::class)->except(['show']);
+    Route::patch('products/{product}/toggle-catalog', [ProductController::class, 'toggleCatalog'])->name('products.toggle-catalog');
     Route::get('products/{product}/label', [ProductController::class, 'label'])->name('products.label');
     Route::get('products/labels/bulk', [ProductController::class, 'bulkLabels'])->name('products.labels.bulk');
     Route::resource('units', UnitController::class)->except(['show']);

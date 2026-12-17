@@ -205,6 +205,73 @@ class PublicCatalogAndMetaFeedTest extends TestCase
             ->get(route('catalog.transfer'))
             ->assertOk()
             ->assertSee('WhatsApp Business')
-            ->assertSee('/catalogo/feed/meta.csv');
+            ->assertSee('/catalogo/feed/meta.csv')
+            ->assertSee('Tienda en línea')
+            ->assertSee('Ver catálogo público');
+    }
+
+    public function test_toggling_product_and_category_catalog_visibility_hides_from_shop_and_feed_without_disabling_pos(): void
+    {
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Role::firstOrCreate(['name' => 'admin'])->id);
+
+        $pTech = $this->createProduct([
+            'category_id' => $this->catTech->id,
+            'name' => 'Mouse Inalámbrico',
+            'sku' => 'MOU-01',
+            'price' => 18.00,
+            'is_stock_tracked' => false,
+        ]);
+        $pHome = $this->createProduct([
+            'category_id' => $this->catHome->id,
+            'name' => 'Termo Acero',
+            'sku' => 'TER-01',
+            'price' => 22.00,
+            'is_stock_tracked' => false,
+        ]);
+
+        // 1. Ocultar un producto del catálogo con 1 clic
+        $this->actingAs($admin)
+            ->patch(route('products.toggle-catalog', $pTech))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $pTech->refresh();
+        $this->assertTrue($pTech->is_active); // Sigue activo para el TPV
+        $this->assertFalse($pTech->show_in_catalog);
+
+        // Consumir flash en /products antes de consultar el catálogo público
+        $this->actingAs($admin)->get(route('products.index'))->assertOk()->assertSee('Oculto');
+
+        $this->get('/catalogo')->assertOk()->assertDontSee('Mouse Inalámbrico')->assertSee('Termo Acero');
+        $this->get("/catalogo/{$pTech->id}")->assertNotFound();
+        $this->get('/pedido')->assertOk()->assertDontSee('Mouse Inalámbrico')->assertSee('Termo Acero');
+        $this->post('/pedido/carrito', ['product_id' => $pTech->id, 'quantity' => 1])->assertSessionHas('error');
+        $this->get('/catalogo/feed/meta.csv')->assertOk()->assertDontSee('MOU-01')->assertSee('TER-01');
+
+        // 2. Ocultar una categoría completa con 1 clic -> oculta sus productos en catálogo, pedido y feed Meta
+        $this->actingAs($admin)
+            ->patch(route('categories.toggle-catalog', $this->catHome))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->catHome->refresh();
+        $this->assertTrue($this->catHome->is_active); // Sigue activa en TPV
+        $this->assertFalse($this->catHome->show_in_catalog);
+
+        $this->actingAs($admin)->get(route('categories.index'))->assertOk()->assertSee('Oculta');
+
+        $this->get('/catalogo')->assertOk()->assertDontSee('Termo Acero')->assertDontSee('Hogar');
+        $this->get("/catalogo/{$pHome->id}")->assertNotFound();
+        $this->get('/pedido')->assertOk()->assertDontSee('Termo Acero');
+        $this->get('/catalogo/feed/meta.csv')->assertOk()->assertDontSee('TER-01');
+
+        // 3. Volver a habilitar la categoría -> reaparece en catálogo y feed
+        $this->actingAs($admin)
+            ->patch(route('categories.toggle-catalog', $this->catHome))
+            ->assertRedirect();
+
+        $this->get('/catalogo')->assertOk()->assertSee('Termo Acero');
+        $this->get('/catalogo/feed/meta.csv')->assertOk()->assertSee('TER-01');
     }
 }

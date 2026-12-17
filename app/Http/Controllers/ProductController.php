@@ -172,6 +172,7 @@ class ProductController extends Controller
         ]);
 
         $data['is_active'] = $request->boolean('is_active', false);
+        $data['show_in_catalog'] = $request->boolean('show_in_catalog', true);
         $data['is_stock_tracked'] = $request->boolean('is_stock_tracked', false);
         $data['is_prepared'] = $request->boolean('is_prepared', false);
         $data['is_raw_material'] = $request->boolean('is_raw_material', false);
@@ -270,6 +271,7 @@ class ProductController extends Controller
                         'cost' => $product->cost,
                         'markup_percent' => $product->markup_percent,
                         'is_active' => $product->is_active,
+                        'show_in_catalog' => $product->show_in_catalog,
                         'is_stock_tracked' => $product->is_stock_tracked,
                         'is_service' => $product->is_service,
                         'is_tax_inclusive' => $product->is_tax_inclusive,
@@ -403,6 +405,7 @@ class ProductController extends Controller
         ]);
 
         $data['is_active'] = $request->boolean('is_active', false);
+        $data['show_in_catalog'] = $request->boolean('show_in_catalog', false);
         $data['is_stock_tracked'] = $request->boolean('is_stock_tracked', false);
         $data['is_prepared'] = $request->boolean('is_prepared', false);
         $data['is_raw_material'] = $request->boolean('is_raw_material', false);
@@ -466,6 +469,7 @@ class ProductController extends Controller
             'description',
             'price',
             'is_active',
+            'show_in_catalog',
             'image_path',
             'is_stock_tracked',
             'is_prepared',
@@ -562,6 +566,7 @@ class ProductController extends Controller
                         'cost' => $product->cost,
                         'markup_percent' => $product->markup_percent,
                         'is_active' => $product->is_active,
+                        'show_in_catalog' => $product->show_in_catalog,
                         'is_stock_tracked' => $product->is_stock_tracked,
                         'is_service' => $product->is_service,
                         'is_tax_inclusive' => $product->is_tax_inclusive,
@@ -589,6 +594,7 @@ class ProductController extends Controller
             'description',
             'price',
             'is_active',
+            'show_in_catalog',
             'image_path',
             'is_stock_tracked',
             'is_prepared',
@@ -610,6 +616,23 @@ class ProductController extends Controller
         ]);
 
         return redirect()->route('products.index');
+    }
+
+    public function toggleCatalog(Product $product)
+    {
+        $product->show_in_catalog = !($product->show_in_catalog ?? true);
+        $product->save();
+
+        // Si es producto padre, sincronizar la visibilidad en catálogo en sus variantes hijas
+        if ($product->variants()->exists()) {
+            $product->variants()->update(['show_in_catalog' => $product->show_in_catalog]);
+        }
+
+        $state = $product->show_in_catalog
+            ? 'visible en el catálogo público y WhatsApp Business'
+            : 'oculto del catálogo público (sigue disponible en TPV si está activo)';
+
+        return back()->with('success', "Producto \"{$product->name}\" ahora está {$state}.");
     }
 
     private function storeProductImages(Product $product, array $uploadedImages, $legacyImage): void

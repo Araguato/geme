@@ -30,6 +30,7 @@ class PublicOrderController extends Controller
         $categoryId = $request->query('category_id');
 
         $products = Product::sellable()
+            ->publicCatalog()
             ->where('price', '>', 0)
             ->when($categoryId, fn ($q) => $q->where('category_id', $categoryId))
             ->when($search !== '', fn ($q) => $q->searchTerm($search))
@@ -38,10 +39,10 @@ class PublicOrderController extends Controller
             ->paginate(24)
             ->withQueryString();
 
-        $categories = Category::where('is_active', true)->orderBy('name')->get();
-        if ($categories->isEmpty()) {
-            $categories = Category::orderBy('name')->get();
-        }
+        $categories = Category::where('is_active', true)
+            ->where('show_in_catalog', true)
+            ->orderBy('name')
+            ->get();
         $bcvRate = ExchangeRateService::getRateForDate(now());
 
         return view('public_order.index', compact('products', 'categories', 'categoryId', 'search', 'bcvRate'));
@@ -54,7 +55,7 @@ class PublicOrderController extends Controller
             'quantity' => 'required|numeric|min:0.001|max:' . self::MAX_QUANTITY,
         ]);
 
-        $product = Product::sellable()->where('price', '>', 0)->find($data['product_id']);
+        $product = Product::sellable()->publicCatalog()->where('price', '>', 0)->find($data['product_id']);
         if (!$product) {
             return redirect()->route('public.order.index')->with('error', 'Ese producto no está disponible.');
         }
@@ -225,7 +226,7 @@ class PublicOrderController extends Controller
             return [];
         }
 
-        $products = Product::sellable()->where('price', '>', 0)->whereIn('id', array_keys($cart))->get()->keyBy('id');
+        $products = Product::sellable()->publicCatalog()->where('price', '>', 0)->whereIn('id', array_keys($cart))->get()->keyBy('id');
         $lines = [];
 
         foreach ($cart as $id => $item) {

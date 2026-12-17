@@ -630,6 +630,17 @@
                                         <a class="dropdown-item" href="{{ route('settings.fiscal.edit') }}"><i class="bi bi-receipt"></i> Medio de emisión fiscal</a>
                                     </li>
                                     <li><hr class="dropdown-divider"></li>
+                                    <li class="px-3 text-muted small">Tienda en línea</li>
+                                    <li>
+                                        <a class="dropdown-item" href="{{ route('catalog.index') }}" target="_blank" rel="noopener"><i class="bi bi-shop"></i> Ver catálogo público</a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item" href="{{ route('public.order.index') }}" target="_blank" rel="noopener"><i class="bi bi-bag-check"></i> Ver pedidos en línea</a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item" href="{{ route('catalog.transfer') }}"><i class="bi bi-whatsapp text-success"></i> Catálogo WhatsApp Business / Traspaso</a>
+                                    </li>
+                                    <li><hr class="dropdown-divider"></li>
                                     <li class="px-3 text-muted small">{{ __('ui.layout.people') }}</li>
                                     <li>
                                         <a class="dropdown-item" href="{{ route('suppliers.index') }}">{{ __('ui.layout.suppliers') }}</a>

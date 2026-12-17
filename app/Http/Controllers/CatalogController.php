@@ -17,25 +17,24 @@ class CatalogController extends Controller
         $categoryId = $request->query('category_id');
         $search = trim((string) $request->query('search', ''));
 
-        $query = Product::where('is_active', true)
-            ->where('is_raw_material', false)
+        $query = Product::publicCatalog()
             ->whereNull('parent_product_id')
             ->with([
                 'category',
                 'mainImage',
                 'images',
                 'stockItems',
-                'variants' => fn ($q) => $q->where('is_active', true)->where('is_raw_material', false)->with('stockItems'),
+                'variants' => fn ($q) => $q->where('is_active', true)->where('is_raw_material', false)->where('show_in_catalog', true)->with('stockItems'),
             ])
             ->when($categoryId, fn ($q) => $q->where('category_id', $categoryId))
             ->when($search !== '', fn ($q) => $q->searchTerm($search))
             ->orderBy('name');
 
         $products = $query->paginate(24)->withQueryString();
-        $categories = Category::where('is_active', true)->orderBy('name')->get();
-        if ($categories->isEmpty()) {
-            $categories = Category::orderBy('name')->get();
-        }
+        $categories = Category::where('is_active', true)
+            ->where('show_in_catalog', true)
+            ->orderBy('name')
+            ->get();
 
         $selectedCategory = $categoryId ? $categories->firstWhere('id', (int) $categoryId) : null;
         $bcvRate = ExchangeRateService::getRateForDate(now());
@@ -56,15 +55,15 @@ class CatalogController extends Controller
 
     public function show(Product $product)
     {
-        // Materias primas y productos inactivos no son públicos
-        abort_unless($product->is_active && !$product->is_raw_material, 404);
+        // Materias primas, productos inactivos u ocultos (propios o por categoría) no son públicos
+        abort_unless($product->isVisibleInPublicCatalog(), 404);
 
         $product->load([
             'category',
             'mainImage',
             'images',
             'stockItems',
-            'variants' => fn ($q) => $q->where('is_active', true)->where('is_raw_material', false)->with('stockItems'),
+            'variants' => fn ($q) => $q->where('is_active', true)->where('is_raw_material', false)->where('show_in_catalog', true)->with('stockItems'),
             'variantAttributes',
         ]);
 
@@ -77,8 +76,7 @@ class CatalogController extends Controller
 
     public function showByBarcode(string $barcode)
     {
-        $product = Product::where('is_active', true)
-            ->where('is_raw_material', false)
+        $product = Product::publicCatalog()
             ->whereHas('barcodes', fn ($q) => $q->where('barcode', $barcode))
             ->first();
 

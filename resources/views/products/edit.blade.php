@@ -354,9 +354,13 @@
             </div>
         </div>
     </div>
-    <div class="form-check mb-3" id="prod-active">
+    <div class="form-check mb-2" id="prod-active">
         <input class="form-check-input" type="checkbox" name="is_active" id="is_active" {{ $product->is_active ? 'checked' : '' }}>
-        <label class="form-check-label" for="is_active">Activo</label>
+        <label class="form-check-label" for="is_active">Activo (disponible en TPV)</label>
+    </div>
+    <div class="form-check mb-3" id="prod-catalog">
+        <input class="form-check-input" type="checkbox" name="show_in_catalog" id="show_in_catalog" value="1" {{ ($product->show_in_catalog ?? true) ? 'checked' : '' }}>
+        <label class="form-check-label" for="show_in_catalog">Visible en catálogo público, pedidos en línea y WhatsApp Business</label>
     </div>
     <button type="submit" class="btn btn-primary">Actualizar</button>
     @include('products._location_warning')

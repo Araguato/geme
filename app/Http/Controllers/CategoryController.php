@@ -29,6 +29,7 @@ class CategoryController extends Controller
         ]);
 
         $data['is_active'] = $request->boolean('is_active');
+        $data['show_in_catalog'] = $request->boolean('show_in_catalog', true);
         $data['prep_area'] = $request->input('prep_area') ?: 'cocina';
 
         $category = new Category();
@@ -36,6 +37,7 @@ class CategoryController extends Controller
         $category->description = $data['description'] ?? null;
         $category->prep_area = $data['prep_area'];
         $category->is_active = $data['is_active'];
+        $category->show_in_catalog = $data['show_in_catalog'];
         $category->warranty_months = $data['warranty_months'] ?? null;
 
         if ($request->hasFile('image')) {
@@ -67,6 +69,7 @@ class CategoryController extends Controller
         $category->description = $data['description'] ?? null;
         $category->prep_area = $request->input('prep_area') ?: 'cocina';
         $category->is_active = $request->boolean('is_active');
+        $category->show_in_catalog = $request->boolean('show_in_catalog');
         $category->warranty_months = $data['warranty_months'] ?? null;
 
         if ($request->hasFile('image')) {
@@ -77,6 +80,18 @@ class CategoryController extends Controller
         $category->save();
 
         return redirect()->route('categories.index');
+    }
+
+    public function toggleCatalog(Category $category)
+    {
+        $category->show_in_catalog = !($category->show_in_catalog ?? true);
+        $category->save();
+
+        $state = $category->show_in_catalog
+            ? 'visible en el catálogo público y WhatsApp Business'
+            : 'oculta del catálogo público (sigue disponible en TPV si está activa)';
+
+        return back()->with('success', "Categoría \"{$category->name}\" ahora está {$state}.");
     }
 
     public function destroy(Category $category)

@@ -40,9 +40,13 @@
         <input type="file" name="image" class="form-control" accept="image/*">
         <div class="form-text">Opcional. Imagen para representar la categoría en el menú.</div>
     </div>
-    <div class="form-check mb-3">
+    <div class="form-check mb-2">
         <input class="form-check-input" type="checkbox" name="is_active" id="is_active" checked>
-        <label class="form-check-label" for="is_active">Activa</label>
+        <label class="form-check-label" for="is_active">Activa (disponible en TPV)</label>
+    </div>
+    <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" name="show_in_catalog" id="show_in_catalog" value="1" checked>
+        <label class="form-check-label" for="show_in_catalog">Visible en catálogo público, pedidos en línea y WhatsApp Business</label>
     </div>
     <button type="submit" class="btn btn-primary">Guardar</button>
     <a href="{{ route('categories.index') }}" class="btn btn-secondary">Cancelar</a>

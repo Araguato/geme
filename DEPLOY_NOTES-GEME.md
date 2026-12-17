@@ -20,6 +20,23 @@ Dieses Dokument hält fest, welche Änderungen (insbesondere an der Datenbank) z
 
 ---
 
+## 2026-12-17 – Visibilidad en catálogo público (`show_in_catalog`), feed WhatsApp Business y sincronización BCV
+
+- **Branch/Tag:** `master`
+- **Feature/Beschreibung:** Control independiente `show_in_catalog` en categorías y productos (toggle de 1 clic en listados, sin afectar TPV), menú *Tienda en línea* para Admin, catálogo público mejorado con Open Graph/QR/referencia Bs BCV, feed CSV automático para Meta / WhatsApp Business (`/catalogo/feed/meta.csv`), sincronización automática de tasa BCV y cálculo de tasa por fecha de emisión/pago en Cuentas por Pagar.
+- **Neue Migrationen:**
+  - `2026_12_17_120000_add_show_in_catalog_to_categories_and_products`
+- **Betroffene Tabellen:**
+  - `categories` (neue Spalte: `show_in_catalog`, default `true`)
+  - `products` (neue Spalte: `show_in_catalog`, default `true`)
+- **Lokale Schritte:**
+  - `php artisan migrate`
+  - `php vendor/phpunit/phpunit/phpunit tests/Feature/PublicCatalogAndMetaFeedTest.php tests/Feature/PreorderTest.php tests/Feature/BcvSettingsTest.php`
+- **Server/CapRover Schritte:**
+  - Deploy + Force Build (la migración y `view:clear`/`route:clear` corren automáticamente al iniciar el contenedor)
+
+---
+
 ## 2026-11-29 – Pedidos web sin cuenta, encargos y abonos
 
 - **Branch/Tag:** `master`

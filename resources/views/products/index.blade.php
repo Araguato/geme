@@ -63,6 +63,7 @@
         <th>Ubicación</th>
         <th>Precio</th>
         <th>Activo</th>
+        <th>Catálogo web</th>
         <th>Acciones</th>
     </tr>
     </thead>
@@ -99,6 +100,32 @@
             </td>
             <td>$ {{ number_format($product->price, 2) }}</td>
             <td>{{ $product->is_active ? 'Sí' : 'No' }}</td>
+            <td>
+                @php
+                    $catHidden = $product->category && (!$product->category->is_active || !($product->category->show_in_catalog ?? true));
+                @endphp
+                @if($product->is_raw_material)
+                    <span class="badge bg-secondary" title="Las materias primas nunca se muestran en el catálogo público">Materia prima</span>
+                @else
+                    <form action="{{ route('products.toggle-catalog', $product) }}" method="POST" class="d-inline">
+                        @csrf
+                        @method('PATCH')
+                        @if($product->is_active && ($product->show_in_catalog ?? true) && !$catHidden)
+                            <button type="submit" class="btn btn-sm btn-success" title="Clic para ocultar este producto del catálogo público (seguirá en TPV)">
+                                <i class="bi bi-eye"></i> Visible
+                            </button>
+                        @elseif($catHidden && ($product->show_in_catalog ?? true))
+                            <button type="submit" class="btn btn-sm btn-outline-warning text-dark" title="Oculto porque su categoría está oculta o inactiva">
+                                <i class="bi bi-eye-slash"></i> Por cat.
+                            </button>
+                        @else
+                            <button type="submit" class="btn btn-sm btn-outline-secondary" title="Clic para publicar este producto en el catálogo público" @disabled(!$product->is_active)>
+                                <i class="bi bi-eye-slash"></i> {{ $product->is_active ? 'Oculto' : 'Inactivo' }}
+                            </button>
+                        @endif
+                    </form>
+                @endif
+            </td>
             <td>
                 <a href="{{ route('products.edit', $product) }}" class="btn btn-sm btn-secondary">Editar</a>
                 <a href="{{ route('products.label', $product) }}" class="btn btn-sm btn-outline-dark" target="_blank" title="Imprimir etiqueta">

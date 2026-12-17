@@ -17,6 +17,7 @@ class Product extends Model
         'description_zh',
         'price',
         'is_active',
+        'show_in_catalog',
         'warehouse_id',
         'location_id',
         'aisle',
@@ -54,6 +55,7 @@ class Product extends Model
     protected $casts = [
         'variant_attributes' => 'array',
         'is_active' => 'boolean',
+        'show_in_catalog' => 'boolean',
         'is_stock_tracked' => 'boolean',
         'is_prepared' => 'boolean',
         'is_raw_material' => 'boolean',
@@ -153,6 +155,49 @@ class Product extends Model
                 $q->whereNull('parent_product_id')->whereDoesntHave('variants')
                     ->orWhereNotNull('parent_product_id');
             });
+    }
+
+    /**
+     * Productos visibles en el catálogo público, tienda en línea (/pedido) y feed Meta/WhatsApp:
+     * activos, no materia prima, marcados visibles en catálogo, con categoría activa y visible
+     * (y si es variante, con producto padre activo y visible).
+     */
+    public function scopePublicCatalog($query)
+    {
+        return $query->where('is_active', true)
+            ->where('is_raw_material', false)
+            ->where('show_in_catalog', true)
+            ->where(function ($q) {
+                $q->whereNull('category_id')
+                    ->orWhereHas('category', fn ($cq) => $cq->where('is_active', true)->where('show_in_catalog', true));
+            })
+            ->where(function ($q) {
+                $q->whereNull('parent_product_id')
+                    ->orWhereHas('parent', fn ($pq) => $pq->where('is_active', true)->where('show_in_catalog', true));
+            });
+    }
+
+    public function isVisibleInPublicCatalog(): bool
+    {
+        if (!$this->is_active || $this->is_raw_material || !($this->show_in_catalog ?? true)) {
+            return false;
+        }
+
+        if ($this->category_id) {
+            $category = $this->relationLoaded('category') ? $this->category : $this->category()->first();
+            if ($category && (!$category->is_active || !($category->show_in_catalog ?? true))) {
+                return false;
+            }
+        }
+
+        if ($this->parent_product_id) {
+            $parent = $this->relationLoaded('parent') ? $this->parent : $this->parent()->first();
+            if ($parent && (!$parent->is_active || !($parent->show_in_catalog ?? true))) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function isVariant(): bool

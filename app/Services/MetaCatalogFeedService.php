@@ -47,6 +47,7 @@ class MetaCatalogFeedService
         $fallbackImage = $this->fallbackImageUrl();
 
         $products = Product::sellable()
+            ->publicCatalog()
             ->where('price', '>', 0)
             ->with(['category', 'mainImage', 'images', 'parent.mainImage', 'parent.images', 'stockItems'])
             ->orderBy('name')
