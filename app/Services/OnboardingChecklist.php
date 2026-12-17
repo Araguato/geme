@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Fiscal\OperationMode;
 
 /**
  * Lista de "primeros pasos" con el estado real de la configuración.
@@ -17,13 +18,16 @@ class OnboardingChecklist
     {
         $rate = (float) Setting::get('bcv_rate', 0);
         $taxId = trim((string) Setting::get('company_tax_id', ''));
+        $isPreFiscal = OperationMode::isPreFiscal();
 
         return [
             [
                 'key' => 'company',
-                'label' => 'Datos fiscales de la empresa',
-                'hint' => 'Nombre y RIF: salen en facturas, libros y reportes.',
-                'done' => trim((string) Setting::get('company_name', '')) !== '' && $taxId !== '',
+                'label' => $isPreFiscal ? 'Datos del negocio (Modo Pre-fiscal)' : 'Datos fiscales de la empresa',
+                'hint' => $isPreFiscal
+                    ? 'Nombre del comercio (el RIF es opcional mientras estés en modo Pre-fiscal).'
+                    : 'Nombre y RIF: salen en facturas, libros y reportes.',
+                'done' => trim((string) Setting::get('company_name', '')) !== '' && ($isPreFiscal || $taxId !== ''),
                 'route' => route('settings.company.edit'),
             ],
             [
@@ -50,8 +54,10 @@ class OnboardingChecklist
             [
                 'key' => 'fiscal',
                 'label' => 'Medio de emisión fiscal',
-                'hint' => 'Cómo se emiten las facturas (imprenta digital o prueba).',
-                'done' => Setting::get('fiscal_provider', 'none') !== 'none',
+                'hint' => $isPreFiscal
+                    ? 'Opcional en Modo Pre-fiscal: se activa cuando formalices tu empresa.'
+                    : 'Cómo se emiten las facturas (imprenta digital o prueba).',
+                'done' => $isPreFiscal || Setting::get('fiscal_provider', 'none') !== 'none',
                 'route' => route('settings.fiscal.edit'),
             ],
             [

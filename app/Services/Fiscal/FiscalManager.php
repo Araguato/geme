@@ -30,7 +30,7 @@ class FiscalManager
 
     public static function enabled(): bool
     {
-        return self::key() !== 'none';
+        return OperationMode::isFiscal() && self::key() !== 'none';
     }
 
     public static function provider(?string $key = null): ?FiscalProvider

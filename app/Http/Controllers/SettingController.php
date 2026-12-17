@@ -6,6 +6,7 @@ use App\Models\ExchangeRate;
 use App\Models\Setting;
 use App\Services\BcvSyncService;
 use App\Services\ExchangeRateService;
+use App\Services\Fiscal\OperationMode;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
@@ -304,6 +305,8 @@ class SettingController extends Controller
     {
         $this->authorizeAdmin();
 
+        $operationMode = OperationMode::current();
+        $operationModes = OperationMode::LABELS;
         $companyName = Setting::get('company_name', '');
         $companyTaxId = Setting::get('company_tax_id', '');
         $companyAddress = Setting::get('company_address', '');
@@ -312,6 +315,8 @@ class SettingController extends Controller
         $fiscalRegime = Setting::get('fiscal_regime', 'ORDINARIO');
 
         return view('settings.company', compact(
+            'operationMode',
+            'operationModes',
             'companyName',
             'companyTaxId',
             'companyAddress',
@@ -325,22 +330,34 @@ class SettingController extends Controller
     {
         $this->authorizeAdmin();
 
+        $modeInput = (string) $request->input('operation_mode', OperationMode::current());
+        $isPreFiscal = $modeInput === OperationMode::PRE_FISCAL;
+
         $data = $request->validate([
+            'operation_mode' => 'nullable|in:fiscal,pre_fiscal',
             'company_name' => 'required|string|max:150',
-            'company_tax_id' => 'required|string|max:20',
+            'company_tax_id' => $isPreFiscal ? 'nullable|string|max:20' : 'required|string|max:20',
             'company_address' => 'nullable|string|max:255',
             'company_phone' => 'nullable|string|max:50',
             'company_email' => 'nullable|email|max:100',
-            'fiscal_regime' => 'required|in:ORDINARIO,SIMPLIFICADO,ESPECIAL',
+            'fiscal_regime' => $isPreFiscal ? 'nullable|in:ORDINARIO,SIMPLIFICADO,ESPECIAL' : 'required|in:ORDINARIO,SIMPLIFICADO,ESPECIAL',
+        ], [
+            'company_tax_id.required' => 'En modo Fiscal el RIF de la empresa es obligatorio (o cambia a Modo Pre-fiscal si aún estás formalizando).',
         ]);
 
+        OperationMode::set($isPreFiscal ? OperationMode::PRE_FISCAL : OperationMode::FISCAL);
+
         Setting::set('company_name', $data['company_name']);
-        Setting::set('company_tax_id', $data['company_tax_id']);
+        Setting::set('company_tax_id', trim((string) ($data['company_tax_id'] ?? '')));
         Setting::set('company_address', $data['company_address'] ?? '');
         Setting::set('company_phone', $data['company_phone'] ?? '');
         Setting::set('company_email', $data['company_email'] ?? '');
-        Setting::set('fiscal_regime', $data['fiscal_regime']);
+        Setting::set('fiscal_regime', $data['fiscal_regime'] ?? 'ORDINARIO');
 
-        return redirect()->route('settings.company.edit')->with('success', 'Datos fiscales actualizados.');
+        $message = $isPreFiscal
+            ? 'Datos de la empresa guardados en Modo Pre-fiscal (comprobantes internos sin validez fiscal).'
+            : 'Datos fiscales actualizados (Modo Fiscal activo).';
+
+        return redirect()->route('settings.company.edit')->with('success', $message);
     }
 }

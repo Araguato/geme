@@ -701,7 +701,12 @@
             <img src="{{ $themeLogoUrl ?: asset('logo-quorisk.jpg') }}" alt="Logo de {{ $businessName }}" style="max-width: 100%; max-height: 100%; object-fit: cover;">
         </span>
         <div class="text-start">
-            <div class="fw-semibold" style="letter-spacing: 0.04em;">{{ strtoupper($businessName) }}</div>
+            <div class="fw-semibold d-flex align-items-center gap-2" style="letter-spacing: 0.04em;">
+                <span>{{ strtoupper($businessName) }}</span>
+                @if(\App\Services\Fiscal\OperationMode::isPreFiscal())
+                    <a href="{{ route('settings.company.edit') }}" class="badge text-bg-warning text-decoration-none" style="font-size: 0.65rem; letter-spacing: normal;" title="Comercio operando en etapa Pre-fiscal (sin validez fiscal)">MODO PRE-FISCAL</a>
+                @endif
+            </div>
             <div class="small text-muted">Inventario y Nómina</div>
         </div>
     </div>

@@ -7,6 +7,13 @@
     <div class="text-muted small">Providencia SNAT/2026/00093 (vigente desde el 19-04-2027). Mientras elijas «Ninguno», GEME funciona exactamente como hasta ahora.</div>
 </div>
 
+@if(\App\Services\Fiscal\OperationMode::isPreFiscal())
+    <div class="alert alert-warning">
+        <strong>Modo Pre-fiscal activo:</strong> la emisión fiscal externa está pausada mientras el comercio opere en etapa pre-fiscal.
+        Cuando formalices ante el SENIAT, activa el <strong>Modo Fiscal</strong> en <a href="{{ route('settings.company.edit') }}" class="alert-link">Datos de la empresa</a> (o solicita a Quorix Tech el arranque en limpio desde cero).
+    </div>
+@endif
+
 @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
 @if($errors->any())
     <div class="alert alert-danger"><ul class="mb-0">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>

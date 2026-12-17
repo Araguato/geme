@@ -4,8 +4,11 @@
     <div class="row justify-content-center">
         <div class="col-md-8 col-lg-6">
             <div class="card">
+                @php
+                    $isPreFiscalMode = \App\Services\Fiscal\OperationMode::isPreFiscal();
+                @endphp
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <span>{{ $order->is_delivery_note ? 'Nota de entrega' : 'Ticket / Factura' }}</span>
+                    <span>{{ $order->is_delivery_note ? 'Nota de entrega' : ($isPreFiscalMode ? 'Comprobante interno (Pre-fiscal)' : 'Ticket / Factura') }}</span>
                     <div>
                         <a href="{{ route('pos.index') }}" class="btn btn-sm btn-outline-primary">Nueva venta</a>
                         <button class="btn btn-sm btn-outline-secondary" onclick="window.print()">Imprimir</button>
@@ -37,6 +40,9 @@
                     @if($order->is_delivery_note)
                         <div class="fw-bold">NOTA DE ENTREGA N° {{ $order->delivery_note_number }}</div>
                         <div class="small text-danger">Documento sin validez fiscal · Pendiente de facturar</div>
+                    @elseif($isPreFiscalMode)
+                        <div class="fw-bold text-uppercase">COMPROBANTE INTERNO · SIN VALIDEZ FISCAL</div>
+                        <div class="small text-muted">Comercio operando en modo Pre-fiscal</div>
                     @elseif($order->delivery_note_number)
                         <div class="small text-muted">Facturada el {{ $order->invoiced_at?->format('d/m/Y H:i') }} (antes nota de entrega {{ $order->delivery_note_number }})</div>
                     @endif

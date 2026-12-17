@@ -11,8 +11,14 @@
     </div>
 </div>
 
+@if(\App\Services\Fiscal\OperationMode::isPreFiscal())
+    <div class="alert alert-warning">
+        <strong>Modo Pre-fiscal activo:</strong> estos registros son solo de control interno mientras el comercio esté en etapa informal. Al formalizar tu empresa ante el SENIAT, realiza la activación fiscal desde cero para iniciar tus libros oficiales desde el documento #1.
+    </div>
+@endif
+
 <div class="alert alert-info">
-    <strong>Contribuyente:</strong> {{ $companyName }} (RIF {{ $companyTaxId }}) — Período {{ $period }}
+    <strong>Contribuyente:</strong> {{ $companyName }}@if($companyTaxId) (RIF {{ $companyTaxId }})@endif — Período {{ $period }}
 </div>
 
 <form method="GET" action="{{ route('fiscal-ledger.index') }}" class="row g-2 align-items-end mb-3">
