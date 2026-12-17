@@ -52,10 +52,13 @@ El inventario no es solo cuánto queda: es también dónde está cada cosa.
 
 ## Compras a proveedores, claras y completas
 
-- Facturas de compra con el tipo de soporte correcto (factura fiscal o nota de
+- Facturas de compra y notas de débito con el tipo de soporte correcto (factura fiscal o nota de
   entrega), con varios productos por factura y con costo por unidad.
+- Tasa BCV según fecha de emisión y fecha de pago: si una factura o nota de débito se carga días
+  después de emitida (o se registra un pago atrasado), el sistema toma automáticamente la tasa BCV
+  correspondiente a la fecha del documento y nunca la reemplaza por error con la tasa de hoy.
 - Facturas de proveedor recurrentes: los gastos que se repiten cada mes se
-  registran una vez y el sistema los vuelve a proponer.
+  registran una vez y el sistema los vuelve a proponer usando la tasa de su fecha de emisión.
 - Pagos a proveedores y cuentas por pagar: se sabe a quién se le debe, cuánto y
   desde cuándo.
 
@@ -100,14 +103,24 @@ Para panaderías, restaurantes y talleres:
   la garantía por línea de venta, controla qué se puede reembolsar y genera un
   comprobante.
 - Notas de crédito para devoluciones ya facturadas.
-- Preventas y presupuestos: se toma el pedido o el presupuesto sin cobrar, y
-  cuando el cliente decide, se convierte en venta con un clic.
+- Preventas, presupuestos y pedidos en línea sin registro: el cliente arma su pedido o presupuesto
+  desde el catálogo web (`/catalogo` o `/pedido`), elige retiro en tienda o delivery, y confirma por WhatsApp.
+- Portal público de reporte de Pago Móvil (`/pagar`): el cliente consulta su saldo exacto en bolívares
+  (tasa BCV), copia los datos del comercio con un clic y reporta su referencia. El sistema bloquea
+  referencias repetidas y el cajero aprueba el abono en caja con un solo clic.
 
 ## Pensado para el contexto venezolano
 
 - Doble moneda: precios en dólares y cobros en bolívares con la tasa del día.
   El efectivo en bolívares se cuenta en bolívares y se convierte al cerrar caja.
-- Tasa BCV del día integrada en las conversiones.
+- Tasa BCV automática e histórico diario: el sistema sincroniza automáticamente la tasa oficial
+  del BCV todos los días hábiles (manteniendo la última tasa hábil en fines de semana y feriados),
+  permite importar el histórico de fechas pasadas y corregir cualquier fecha manualmente sin alterar
+  la tasa vigente del punto de venta.
+- Modo Pre-fiscal y Modo Fiscal (SENIAT): un negocio informal puede empezar hoy en Modo Pre-fiscal
+  (sin exigir RIF y emitiendo comprobantes internos claramente marcados «sin validez fiscal») y,
+  cuando se formalice ante el SENIAT, pasar a un entorno Fiscal desde cero conservando su catálogo
+  y su inventario inicial.
 - Venta sin conexión constante garantizada: los cobros y la información quedan
   guardados de forma segura aunque falle la electricidad o el internet, y el
   negocio puede seguir trabajando; cuando la conexión vuelve, todo queda
@@ -122,9 +135,11 @@ Para panaderías, restaurantes y talleres:
   proveedores chinos o que atienden clientes que leen en ese idioma.
 - Variants e imágenes múltiples: un mismo producto puede tener versiones (talla,
   color, presentación), cada una con sus propias fotos, precio y stock.
-- Catálogo público con QR: el cliente escanea un código en el local y ve el
-  producto, sus fotos y su información; el vendedor también puede usarlo para
-  conocer el producto en el momento.
+- Catálogo público listo para WhatsApp Business, Instagram y QR: muestra precios en USD y
+  referencia automática en Bs (BCV), disponibilidad («Disponible», «Bajo pedido» o «Agotado»),
+  vista previa con foto y precio al compartir enlaces en WhatsApp, código QR general y por producto,
+  control en 1 clic de qué productos y categorías son visibles en la web (sin quitarlos del TPV) y
+  enlace automático compatible con el Catálogo de WhatsApp Business / Meta Commerce Manager.
 - Prendas de garantía, etiquetas y códigos de barras imprimibles.
 - Funciones que crecen con el negocio: el sistema está organizado en módulos
   (venta, inventario, compras, producción, nómina, contabilidad), así que un
