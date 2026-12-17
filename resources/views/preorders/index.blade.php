@@ -74,7 +74,7 @@
 </div>
 
 @if($canSettings)
-<div class="card">
+<div class="card" id="config-whatsapp-pagomovil">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
         <span>Configuración de WhatsApp y Pago Móvil (Portal público <code>/pagar</code>)</span>
         <a href="{{ route('public.pagomovil.lookup') }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">
