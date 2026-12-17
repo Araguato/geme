@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
 use App\Models\Order;
 use App\Models\Party;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\CustomerIdentity;
+use App\Services\ExchangeRateService;
 use App\Services\PreorderService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -25,16 +27,24 @@ class PublicOrderController extends Controller
     public function index(Request $request)
     {
         $search = trim((string) $request->query('search'));
+        $categoryId = $request->query('category_id');
 
         $products = Product::sellable()
             ->where('price', '>', 0)
+            ->when($categoryId, fn ($q) => $q->where('category_id', $categoryId))
             ->when($search !== '', fn ($q) => $q->searchTerm($search))
-            ->with('mainImage')
+            ->with(['category', 'mainImage', 'parent.mainImage', 'stockItems'])
             ->orderBy('name')
             ->paginate(24)
             ->withQueryString();
 
-        return view('public_order.index', compact('products', 'search'));
+        $categories = Category::where('is_active', true)->orderBy('name')->get();
+        if ($categories->isEmpty()) {
+            $categories = Category::orderBy('name')->get();
+        }
+        $bcvRate = ExchangeRateService::getRateForDate(now());
+
+        return view('public_order.index', compact('products', 'categories', 'categoryId', 'search', 'bcvRate'));
     }
 
     public function addToCart(Request $request)

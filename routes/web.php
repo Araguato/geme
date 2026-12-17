@@ -66,6 +66,7 @@ Route::get('/', function () {
 
 // Catálogo público para clientes
 Route::get('catalogo', [CatalogController::class, 'index'])->name('catalog.index');
+Route::get('catalogo/feed/meta.csv', [CatalogController::class, 'metaFeed'])->name('catalog.feed.meta');
 Route::get('catalogo/barcode/{barcode}', [CatalogController::class, 'showByBarcode'])->name('catalog.showByBarcode');
 Route::get('catalogo/{product}', [CatalogController::class, 'show'])->name('catalog.show');
 

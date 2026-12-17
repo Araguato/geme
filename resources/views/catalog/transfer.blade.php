@@ -84,5 +84,69 @@
         </div>
     </div>
 </div>
+
+<div class="card mt-4">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span><i class="bi bi-whatsapp text-success"></i> Publicar en WhatsApp Business / Instagram (Meta Catalog)</span>
+        <a href="{{ route('catalog.index') }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-box-arrow-up-right"></i> Ver catálogo público
+        </a>
+    </div>
+    <div class="card-body">
+        <p class="small text-muted mb-3">
+            GEME genera un feed CSV estándar compatible con <strong>Meta Commerce Manager</strong> (WhatsApp Business Catalog e Instagram Shopping) con tus productos vendibles, variantes, fotos, precios y disponibilidad actualizada.
+        </p>
+
+        @php
+            $metaFeedUrl = route('catalog.feed.meta');
+        @endphp
+        <div class="mb-3">
+            <label for="meta-feed-url" class="form-label fw-semibold small">Enlace del feed automático (USD):</label>
+            <div class="input-group">
+                <input type="text" id="meta-feed-url" class="form-control" value="{{ $metaFeedUrl }}" readonly>
+                <button type="button" class="btn btn-outline-primary" id="copy-meta-feed-btn">
+                    <i class="bi bi-clipboard"></i> Copiar enlace
+                </button>
+            </div>
+            <div class="form-text">También disponible en bolívares a tasa BCV vigente añadiendo <code>?currency=VES</code> al enlace.</div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <a href="{{ route('catalog.feed.meta', ['download' => 1]) }}" class="btn btn-success btn-sm">
+                <i class="bi bi-download"></i> Descargar CSV para Meta (USD)
+            </a>
+            <a href="{{ route('catalog.feed.meta', ['download' => 1, 'currency' => 'VES']) }}" class="btn btn-outline-success btn-sm">
+                <i class="bi bi-download"></i> Descargar CSV para Meta (Bs · BCV)
+            </a>
+        </div>
+
+        <details class="small text-muted">
+            <summary class="fw-semibold" style="cursor: pointer;">Cómo conectarlo a WhatsApp Business en 4 pasos</summary>
+            <ol class="mt-2 mb-0">
+                <li>Abre <strong>Meta Commerce Manager</strong> y entra a tu catálogo (vinculado a tu cuenta de WhatsApp Business).</li>
+                <li>Ve a <strong>Catálogo → Orígenes de datos → Agregar artículos → Lista de datos (Data feed)</strong>.</li>
+                <li>Elige <strong>Usar una URL</strong>, pega el enlace de arriba y selecciona actualización automática diaria (o por hora).</li>
+                <li>Guarda: Meta importará tus fotos, precios y enlaces directos a <code>/catalogo</code> para que los clientes puedan hacer pedidos en línea.</li>
+            </ol>
+        </details>
+    </div>
+</div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    document.getElementById('copy-meta-feed-btn')?.addEventListener('click', async function () {
+        const input = document.getElementById('meta-feed-url');
+        if (!input) return;
+        try {
+            await navigator.clipboard.writeText(input.value);
+            this.innerHTML = '<i class="bi bi-check2"></i> Copiado';
+            setTimeout(() => { this.innerHTML = '<i class="bi bi-clipboard"></i> Copiar enlace'; }, 2000);
+        } catch (_) {
+            input.select();
+            document.execCommand('copy');
+        }
+    });
+</script>
+@endpush
