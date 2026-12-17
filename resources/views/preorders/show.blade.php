@@ -38,6 +38,12 @@
                     @if($whatsappUrl)
                         <a href="{{ $whatsappUrl }}" class="btn btn-success btn-sm" target="_blank" rel="noopener">Escribir por WhatsApp</a>
                     @endif
+                    @if($pending && !$order->is_presupuesto && !empty($pagoMovilPortalUrl))
+                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                onclick="navigator.clipboard?.writeText(@js($pagoMovilPortalUrl)).then(() => { this.textContent = 'Enlace de pago copiado'; })">
+                            <i class="bi bi-phone-flip"></i> Copiar enlace de pago
+                        </button>
+                    @endif
                     @if($pending && !$order->phone_confirmed_at)
                         <form method="POST" action="{{ route('preorders.phone', $order) }}">
                             @csrf
@@ -134,6 +140,78 @@
         @endif
     </form>
 </div>
+
+@if($order->pagoMovilReports->isNotEmpty())
+<div class="card mb-3 border-warning">
+    <div class="card-header bg-warning-subtle text-dark d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-phone-flip"></i> Pagos Móviles reportados por el cliente</span>
+        <span class="badge text-bg-dark">{{ $order->pagoMovilReports->where('status', 'pending')->count() }} pendiente(s)</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Fecha</th>
+                    <th>Pagador / Banco</th>
+                    <th>Referencia</th>
+                    <th class="text-end">Monto Bs</th>
+                    <th>Estado</th>
+                    <th class="text-end">Acción</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach($order->pagoMovilReports as $rep)
+                @php
+                    [$repLabel, $repColor] = $rep->statusBadge();
+                @endphp
+                <tr>
+                    <td class="small">{{ $rep->payment_date?->format('d/m/Y') }}</td>
+                    <td class="small">
+                        <div class="fw-semibold">{{ $rep->bankName() }}</div>
+                        <div class="text-muted">{{ $rep->payer_document }} · {{ $rep->payer_phone }}</div>
+                        @if($rep->notes)<div class="text-muted fst-italic">{{ $rep->notes }}</div>@endif
+                    </td>
+                    <td class="fw-semibold">{{ $rep->reference }}</td>
+                    <td class="text-end">
+                        <div class="fw-semibold">Bs {{ number_format($rep->amount_bs, 2, ',', '.') }}</div>
+                        @if($rep->amount_usd)
+                            <div class="small text-muted">≈ $ {{ number_format($rep->amount_usd, 2) }}</div>
+                        @endif
+                    </td>
+                    <td>
+                        <span class="badge text-bg-{{ $repColor }}">{{ $repLabel }}</span>
+                        @if($rep->verifier_message)
+                            <div class="small text-muted">{{ $rep->verifier_message }}</div>
+                        @endif
+                    </td>
+                    <td class="text-end">
+                        @if($rep->isPending() && $pending)
+                            <div class="d-flex flex-wrap justify-content-end gap-1">
+                                <form method="POST" action="{{ route('preorders.pagomovil.approve', [$order, $rep]) }}" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-success btn-sm" @disabled(!$hasShift)
+                                            title="{{ $hasShift ? 'Confirmar que llegó al banco y abonar en tu caja' : 'Abre tu turno de caja primero' }}">
+                                        <i class="bi bi-check2"></i> Confirmar en caja
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ route('preorders.pagomovil.reject', [$order, $rep]) }}" class="d-inline-flex gap-1">
+                                    @csrf
+                                    <input type="text" name="reason" class="form-control form-control-sm" style="width: 150px;"
+                                           placeholder="Motivo rechazo" required>
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Rechazar</button>
+                                </form>
+                            </div>
+                        @else
+                            <span class="small text-muted">{{ $rep->reviewed_at?->format('d/m H:i') ?? '—' }}</span>
+                        @endif
+                    </td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+    </div>
+</div>
+@endif
 
 @if($order->payments->isNotEmpty())
 <div class="card mb-3">

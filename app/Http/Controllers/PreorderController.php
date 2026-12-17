@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\CashShift;
 use App\Models\Order;
+use App\Models\PagoMovilReport;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Services\CustomerIdentity;
 use App\Services\ExchangeRateService;
+use App\Services\PagoMovil\PagoMovilService;
 use App\Services\PreorderService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -21,7 +23,13 @@ class PreorderController extends Controller
     {
         $tab = array_key_exists($request->query('estado'), self::TABS) ? $request->query('estado') : 'pending';
 
-        $query = Order::preorders()->where('status', $tab)->withSum('payments as paid', 'amount')->withCount('items');
+        $query = Order::preorders()
+            ->where('status', $tab)
+            ->withSum('payments as paid', 'amount')
+            ->withCount('items')
+            ->withCount([
+                'pagoMovilReports as pending_pagomovil_count' => fn ($q) => $q->where('status', PagoMovilReport::STATUS_PENDING),
+            ]);
 
         if ($tab === 'pending') {
             // Primero lo que vence antes; sin fecha, al final y por antigüedad
@@ -36,25 +44,66 @@ class PreorderController extends Controller
             'tabs' => self::TABS,
             'counts' => Order::preorders()->selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status'),
             'whatsapp' => Setting::get('business_whatsapp'),
+            'pagoMovil' => PagoMovilService::merchantConfig(),
+            'banks' => PreorderService::BANKS,
+            'pagoMovilDrivers' => PagoMovilService::availableDrivers(),
             'canSettings' => $request->user()->hasAnyRole(['admin', 'supervisor']),
         ]);
     }
 
     public function settings(Request $request)
     {
-        $data = $request->validate(['business_whatsapp' => 'nullable|string|max:30']);
+        $data = $request->validate([
+            'business_whatsapp' => 'nullable|string|max:30',
+            'pagomovil_bank' => 'nullable|string|max:4',
+            'pagomovil_document' => 'nullable|string|max:20',
+            'pagomovil_phone' => 'nullable|string|max:30',
+            'pagomovil_holder' => 'nullable|string|max:120',
+            'pagomovil_driver' => 'nullable|string|max:30',
+        ]);
 
-        $number = null;
-        if (filled($data['business_whatsapp'] ?? null)) {
-            $number = CustomerIdentity::phone($data['business_whatsapp']);
-            if (!$number) {
-                throw ValidationException::withMessages(['business_whatsapp' => 'Escribe el número completo, por ejemplo 0414 1234567.']);
+        if ($request->has('business_whatsapp')) {
+            $number = null;
+            if (filled($data['business_whatsapp'] ?? null)) {
+                $number = CustomerIdentity::phone($data['business_whatsapp']);
+                if (!$number) {
+                    throw ValidationException::withMessages(['business_whatsapp' => 'Escribe el número completo, por ejemplo 0414 1234567.']);
+                }
             }
+            Setting::set('business_whatsapp', $number);
         }
 
-        Setting::set('business_whatsapp', $number);
+        if ($request->hasAny(['pagomovil_bank', 'pagomovil_document', 'pagomovil_phone', 'pagomovil_holder', 'pagomovil_driver'])) {
+            $bank = trim((string) ($data['pagomovil_bank'] ?? ''));
+            if ($bank !== '' && !isset(PreorderService::BANKS[$bank])) {
+                throw ValidationException::withMessages(['pagomovil_bank' => 'Elige un banco receptor válido.']);
+            }
 
-        return redirect()->route('preorders.index')->with('success', 'WhatsApp del negocio guardado.');
+            $doc = '';
+            if (filled($data['pagomovil_document'] ?? null)) {
+                $doc = CustomerIdentity::document($data['pagomovil_document'])
+                    ?? throw ValidationException::withMessages(['pagomovil_document' => 'RIF o cédula inválido (ej. J123456789 o V12345678).']);
+            }
+
+            $pmPhone = '';
+            if (filled($data['pagomovil_phone'] ?? null)) {
+                $pmPhone = CustomerIdentity::phone($data['pagomovil_phone'])
+                    ?? throw ValidationException::withMessages(['pagomovil_phone' => 'Teléfono de Pago Móvil inválido (ej. 0414 1234567).']);
+            }
+
+            $driver = trim((string) ($data['pagomovil_driver'] ?? 'manual'));
+            if (!array_key_exists($driver, PagoMovilService::VERIFIERS)) {
+                $driver = 'manual';
+            }
+
+            Setting::set(PagoMovilService::SETTING_BANK, $bank);
+            Setting::set(PagoMovilService::SETTING_DOCUMENT, $doc);
+            Setting::set(PagoMovilService::SETTING_PHONE, $pmPhone);
+            Setting::set(PagoMovilService::SETTING_HOLDER, trim((string) ($data['pagomovil_holder'] ?? '')));
+            Setting::set(PagoMovilService::SETTING_DRIVER, $driver);
+        }
+
+        return redirect()->route('preorders.index')->with('success', 'Ajustes de WhatsApp y Pago Móvil guardados.');
     }
 
     public function create(Request $request)
@@ -121,13 +170,17 @@ class PreorderController extends Controller
     {
         abort_unless($order->isPreorder(), 404);
 
-        $order->load(['items.product', 'payments', 'deliveryInfo', 'customerParty', 'salesLocation']);
+        $order->load(['items.product', 'payments', 'pagoMovilReports.reviewer', 'deliveryInfo', 'customerParty', 'salesLocation']);
         $paid = round((float) $order->payments->sum('amount'), 2);
         $balance = round((float) $order->total - $paid, 2);
         $phone = CustomerIdentity::phone($order->customer_phone);
+        $pagoMovilPortalUrl = route('public.pagomovil.lookup', ['pedido' => $order->order_number]);
 
         $message = "Hola {$order->customer_name}, te escribimos por tu pedido {$order->order_number}: total $ "
             . number_format((float) $order->total, 2) . ', pendiente $ ' . number_format($balance, 2) . '.';
+        if ($order->status === 'pending' && !$order->is_presupuesto && $balance > 0 && PagoMovilService::isConfigured()) {
+            $message .= " Puedes ver los datos y reportar tu Pago Móvil aquí: {$pagoMovilPortalUrl}";
+        }
 
         return view('preorders.show', [
             'order' => $order,
@@ -135,6 +188,8 @@ class PreorderController extends Controller
             'balance' => $balance,
             'rate' => ExchangeRateService::getRateForDate(now()),
             'whatsappUrl' => $phone ? 'https://wa.me/' . $phone . '?text=' . rawurlencode($message) : null,
+            'pagoMovilPortalUrl' => $pagoMovilPortalUrl,
+            'pagoMovilConfigured' => PagoMovilService::isConfigured(),
             'methods' => PreorderService::METHODS,
             'banks' => PreorderService::BANKS,
             'products' => $order->status === 'pending' ? $this->sellableProducts() : collect(),
@@ -177,6 +232,32 @@ class PreorderController extends Controller
         PreorderService::registerPayment($order, $request->user(), $data);
 
         return redirect()->route('preorders.show', $order)->with('success', 'Abono registrado en tu caja.');
+    }
+
+    public function approvePagoMovil(Request $request, Order $order, PagoMovilReport $report)
+    {
+        abort_unless($order->isPreorder() && $report->order_id === $order->id, 404);
+
+        PagoMovilService::approveReport($report, $request->user());
+
+        return redirect()->route('preorders.show', $order)
+            ->with('success', "Pago Móvil ref. {$report->reference} confirmado y abonado en tu caja.");
+    }
+
+    public function rejectPagoMovil(Request $request, Order $order, PagoMovilReport $report)
+    {
+        abort_unless($order->isPreorder() && $report->order_id === $order->id, 404);
+
+        $data = $request->validate([
+            'reason' => 'required|string|min:3|max:255',
+        ], [
+            'reason.required' => 'Indica el motivo del rechazo (ej. referencia no encontrada en banco).',
+        ]);
+
+        PagoMovilService::rejectReport($report, $request->user(), $data['reason']);
+
+        return redirect()->route('preorders.show', $order)
+            ->with('success', "Reporte ref. {$report->reference} marcado como rechazado.");
     }
 
     public function deliver(Request $request, Order $order)

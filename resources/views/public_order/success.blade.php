@@ -20,6 +20,13 @@
             @else
                 <p class="mb-4">Te escribiremos para confirmarlo. Guarda el número de pedido.</p>
             @endif
+            @if(!($order['is_presupuesto'] ?? false) && \App\Services\PagoMovil\PagoMovilService::isConfigured())
+                <div class="mt-3">
+                    <a href="{{ route('public.pagomovil.show', ['orderNumber' => $order['number']]) }}" class="btn btn-outline-primary">
+                        <i class="bi bi-phone-flip"></i> Ver datos y reportar Pago Móvil
+                    </a>
+                </div>
+            @endif
             <p class="text-muted mt-4">Todavía no pagues: primero confirmamos disponibilidad, precio y anticipo.</p>
             <a href="{{ route('public.order.index') }}" class="btn btn-link">Hacer otro pedido</a>
         </div>

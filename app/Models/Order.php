@@ -133,6 +133,11 @@ class Order extends Model
         return $this->hasMany(Payment::class);
     }
 
+    public function pagoMovilReports()
+    {
+        return $this->hasMany(PagoMovilReport::class)->latest('id');
+    }
+
     public function deliveryInfo()
     {
         return $this->belongsTo(DeliveryInfo::class);

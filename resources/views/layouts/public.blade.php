@@ -38,6 +38,9 @@
                 <ul class="navbar-nav ms-auto align-items-lg-center">
                     <li class="nav-item"><a class="nav-link" href="{{ route('catalog.index') }}">Catálogo</a></li>
                     <li class="nav-item"><a class="nav-link" href="{{ route('public.order.index') }}">Hacer pedido</a></li>
+                    @if(\App\Services\PagoMovil\PagoMovilService::isConfigured())
+                        <li class="nav-item"><a class="nav-link" href="{{ route('public.pagomovil.lookup') }}"><i class="bi bi-phone-flip"></i> Reportar pago</a></li>
+                    @endif
                     @if($publicWhatsapp)
                         <li class="nav-item">
                             <a class="nav-link text-success-emphasis" href="https://wa.me/{{ $publicWhatsapp }}" target="_blank" rel="noopener">

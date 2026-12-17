@@ -638,6 +638,9 @@
                                         <a class="dropdown-item" href="{{ route('public.order.index') }}" target="_blank" rel="noopener"><i class="bi bi-bag-check"></i> Ver pedidos en línea</a>
                                     </li>
                                     <li>
+                                        <a class="dropdown-item" href="{{ route('public.pagomovil.lookup') }}" target="_blank" rel="noopener"><i class="bi bi-phone-flip"></i> Portal reportar Pago Móvil</a>
+                                    </li>
+                                    <li>
                                         <a class="dropdown-item" href="{{ route('catalog.transfer') }}"><i class="bi bi-whatsapp text-success"></i> Catálogo WhatsApp Business / Traspaso</a>
                                     </li>
                                     <li><hr class="dropdown-divider"></li>

@@ -20,15 +20,17 @@ Dieses Dokument hält fest, welche Änderungen (insbesondere an der Datenbank) z
 
 ---
 
-## 2026-12-17 – Visibilidad en catálogo público (`show_in_catalog`), feed WhatsApp Business y sincronización BCV
+## 2026-12-17 – Portal público Pago Móvil (`/pagar`), visibilidad en catálogo (`show_in_catalog`) y feed WhatsApp Business
 
 - **Branch/Tag:** `master`
-- **Feature/Beschreibung:** Control independiente `show_in_catalog` en categorías y productos (toggle de 1 clic en listados, sin afectar TPV), menú *Tienda en línea* para Admin, catálogo público mejorado con Open Graph/QR/referencia Bs BCV, feed CSV automático para Meta / WhatsApp Business (`/catalogo/feed/meta.csv`), sincronización automática de tasa BCV y cálculo de tasa por fecha de emisión/pago en Cuentas por Pagar.
+- **Feature/Beschreibung:** Portal público de comprobación/reporte de Pago Móvil (`/pagar`) con arquitectura modular de verificadores bancarios (`PagoMovilVerifierInterface`), aprobación en 1 clic desde `/pedidos`, control `show_in_catalog` (1 clic) en categorías/productos, menú *Tienda en línea* para Admin, catálogo público con Open Graph/QR/referencia Bs BCV, feed CSV para Meta / WhatsApp Business (`/catalogo/feed/meta.csv`), sincronización automática BCV y tasa por fecha de emisión/pago en Cuentas por Pagar.
 - **Neue Migrationen:**
   - `2026_12_17_120000_add_show_in_catalog_to_categories_and_products`
+  - `2026_12_17_130000_create_pago_movil_reports_table`
 - **Betroffene Tabellen:**
   - `categories` (neue Spalte: `show_in_catalog`, default `true`)
   - `products` (neue Spalte: `show_in_catalog`, default `true`)
+  - `pago_movil_reports` (neue Tabelle)
 - **Lokale Schritte:**
   - `php artisan migrate`
   - `php vendor/phpunit/phpunit/phpunit tests/Feature/PublicCatalogAndMetaFeedTest.php tests/Feature/PreorderTest.php tests/Feature/BcvSettingsTest.php`

@@ -35,6 +35,7 @@ use App\Http\Controllers\PayrollPeriodController;
 use App\Http\Controllers\PayrollRunController;
 use App\Http\Controllers\PayrollEntryController;
 use App\Http\Controllers\PublicOrderController;
+use App\Http\Controllers\PublicPagoMovilController;
 use App\Http\Controllers\PreorderController;
 use App\Http\Controllers\CustomerRegistrationController;
 use App\Http\Controllers\LoginLogController;
@@ -99,6 +100,14 @@ Route::post('pedido', [PublicOrderController::class, 'store'])
     ->middleware('throttle:public-orders')->name('public.order.store');
 Route::get('pedido/confirmado', [PublicOrderController::class, 'success'])->name('public.order.success');
 
+// Portal público de reporte/comprobación de Pago Móvil (sin cuenta; valida pedido + cédula/RIF)
+Route::get('pagar', [PublicPagoMovilController::class, 'lookup'])->name('public.pagomovil.lookup');
+Route::post('pagar/buscar', [PublicPagoMovilController::class, 'find'])
+    ->middleware('throttle:public-payments')->name('public.pagomovil.find');
+Route::get('pagar/{orderNumber}', [PublicPagoMovilController::class, 'show'])->name('public.pagomovil.show');
+Route::post('pagar/{orderNumber}', [PublicPagoMovilController::class, 'store'])
+    ->middleware('throttle:public-payments')->name('public.pagomovil.store');
+
 Route::get('/license', [LicenseController::class, 'show'])->name('license.show');
 Route::post('/license', [LicenseController::class, 'activate'])->name('license.activate');
 
@@ -156,6 +165,8 @@ Route::middleware(['auth', $sales])->group(function () {
     Route::put('pedidos/{order}', [PreorderController::class, 'update'])->name('preorders.update');
     Route::post('pedidos/{order}/telefono', [PreorderController::class, 'confirmPhone'])->name('preorders.phone');
     Route::post('pedidos/{order}/abonos', [PreorderController::class, 'payment'])->name('preorders.payment');
+    Route::post('pedidos/{order}/pagomovil/{report}/aprobar', [PreorderController::class, 'approvePagoMovil'])->name('preorders.pagomovil.approve');
+    Route::post('pedidos/{order}/pagomovil/{report}/rechazar', [PreorderController::class, 'rejectPagoMovil'])->name('preorders.pagomovil.reject');
     Route::post('pedidos/{order}/entregar', [PreorderController::class, 'deliver'])->name('preorders.deliver');
     Route::post('pedidos/{order}/convertir', [PreorderController::class, 'convert'])->name('preorders.convert');
     Route::post('pedidos/{order}/cancelar', [PreorderController::class, 'cancel'])->name('preorders.cancel');

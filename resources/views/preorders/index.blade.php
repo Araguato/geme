@@ -51,7 +51,16 @@
                     <td>{{ $o->customer_name }}<div class="small text-muted">{{ $o->customer_phone }}</div></td>
                     <td class="text-end">$ {{ number_format($o->total, 2) }}</td>
                     <td class="text-end">$ {{ number_format((float) $o->paid, 2) }}</td>
-                    <td><span class="badge text-bg-{{ $color }}">{{ $label }}</span></td>
+                    <td>
+                        <span class="badge text-bg-{{ $color }}">{{ $label }}</span>
+                        @if(($o->pending_pagomovil_count ?? 0) > 0)
+                            <div class="mt-1">
+                                <span class="badge text-bg-warning">
+                                    <i class="bi bi-phone-flip"></i> Pago reportado ({{ $o->pending_pagomovil_count }})
+                                </span>
+                            </div>
+                        @endif
+                    </td>
                 </tr>
             @empty
                 <tr><td colspan="6" class="text-center text-muted py-3">No hay pedidos en esta lista.</td></tr>
@@ -66,16 +75,57 @@
 
 @if($canSettings)
 <div class="card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>Configuración de WhatsApp y Pago Móvil (Portal público <code>/pagar</code>)</span>
+        <a href="{{ route('public.pagomovil.lookup') }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-box-arrow-up-right"></i> Ver portal de pagos
+        </a>
+    </div>
     <div class="card-body">
-        <form method="POST" action="{{ route('preorders.settings') }}" class="row g-2 align-items-end">
+        <form method="POST" action="{{ route('preorders.settings') }}" class="row g-3">
             @csrf
-            <div class="col-md-5">
+            <div class="col-md-4">
                 <label for="business_whatsapp" class="form-label">WhatsApp del negocio</label>
                 <input type="tel" id="business_whatsapp" name="business_whatsapp" class="form-control"
                        value="{{ old('business_whatsapp', $whatsapp) }}" placeholder="0414 1234567">
                 <div class="form-text">Activa los botones de WhatsApp del catálogo y del pedido enviado.</div>
             </div>
-            <div class="col-auto"><button type="submit" class="btn btn-outline-primary">Guardar</button></div>
+            <div class="col-md-4">
+                <label for="pagomovil_bank" class="form-label">Banco receptor (Pago Móvil)</label>
+                <select id="pagomovil_bank" name="pagomovil_bank" class="form-select">
+                    <option value="">Sin configurar</option>
+                    @foreach($banks as $code => $name)
+                        <option value="{{ $code }}" @selected(old('pagomovil_bank', $pagoMovil['bank'] ?? '') === $code)>{{ $code }} · {{ $name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="pagomovil_document" class="form-label">RIF / Cédula receptor</label>
+                <input type="text" id="pagomovil_document" name="pagomovil_document" class="form-control text-uppercase"
+                       value="{{ old('pagomovil_document', $pagoMovil['document'] ?? '') }}" placeholder="J123456789">
+            </div>
+            <div class="col-md-4">
+                <label for="pagomovil_phone" class="form-label">Teléfono Pago Móvil receptor</label>
+                <input type="tel" id="pagomovil_phone" name="pagomovil_phone" class="form-control"
+                       value="{{ old('pagomovil_phone', $pagoMovil['phone'] ?? '') }}" placeholder="0414 1234567">
+            </div>
+            <div class="col-md-4">
+                <label for="pagomovil_holder" class="form-label">Titular / Razón social</label>
+                <input type="text" id="pagomovil_holder" name="pagomovil_holder" class="form-control"
+                       value="{{ old('pagomovil_holder', $pagoMovil['holder'] ?? '') }}" placeholder="Nombre de la empresa">
+            </div>
+            <div class="col-md-4">
+                <label for="pagomovil_driver" class="form-label">Verificador de Pago Móvil</label>
+                <select id="pagomovil_driver" name="pagomovil_driver" class="form-select">
+                    @foreach($pagoMovilDrivers as $key => $driverLabel)
+                        <option value="{{ $key }}" @selected(old('pagomovil_driver', $pagoMovil['driver'] ?? 'manual') === $key)>{{ $driverLabel }}</option>
+                    @endforeach
+                </select>
+                <div class="form-text">Arquitectura lista para conectar API bancaria (BDV, Mercantil, Banesco, Bancamiga) en Fase 2.</div>
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary btn-sm">Guardar ajustes</button>
+            </div>
         </form>
     </div>
 </div>

@@ -43,6 +43,12 @@ class AppServiceProvider extends ServiceProvider
             Limit::perHour(30)->by('ip:' . $request->ip()),
         ]);
 
+        // Portal público de reporte de Pago Móvil (/pagar): protege contra fuerza bruta por IP
+        RateLimiter::for('public-payments', fn (Request $request) => [
+            Limit::perMinutes(10, 20)->by('pm-ip:' . $request->ip()),
+            Limit::perHour(60)->by('pm-ip-hr:' . $request->ip()),
+        ]);
+
         if (config('app.env') === 'production') {
             URL::forceScheme('https');
         }
