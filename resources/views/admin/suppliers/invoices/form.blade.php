@@ -37,10 +37,52 @@
         }
     @endphp
 
-    <form action="{{ $mode === 'edit' ? route('supplier-invoices.update', $invoice) : route('supplier-invoices.store') }}" method="POST" class="mt-3" id="supplier-invoice-form">
+    <form action="{{ $mode === 'edit' ? route('supplier-invoices.update', $invoice) : route('supplier-invoices.store') }}" method="POST" enctype="multipart/form-data" class="mt-3" id="supplier-invoice-form">
         @csrf
         @if($mode === 'edit')
             @method('PUT')
+        @endif
+        <input type="hidden" name="temp_attachment_token" id="temp-attachment-token" value="{{ old('temp_attachment_token') }}">
+
+        <div class="card border-primary-subtle bg-light mb-4">
+            <div class="card-body py-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div>
+                        <strong class="d-block">Foto o PDF del documento (respaldo contable{{ !empty($ocrEnabled) ? ' + lectura local' : '' }})</strong>
+                        <small class="text-muted">Se guarda en almacenamiento privado solo para tu tienda.{{ !empty($ocrEnabled) ? ' La lectura automática solo pre-llena el formulario: tú siempre revisas antes de guardar.' : '' }}</small>
+                    </div>
+                </div>
+                <div class="row g-2 align-items-center">
+                    <div class="col-md-7">
+                        <input type="file" name="attachment" id="invoice-attachment-input" class="form-control form-control-sm"
+                               accept=".pdf,image/jpeg,image/png,image/webp" capture="environment">
+                    </div>
+                    @if(!empty($ocrEnabled))
+                        <div class="col-md-5 d-flex gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="ocr-extract-btn">Leer y pre-llenar</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="ocr-express-btn" title="Deja todos los renglones sin vínculo a inventario (solo Cuenta por Pagar)">Modo CxP Express</button>
+                        </div>
+                    @endif
+                </div>
+                <div id="ocr-status" class="mt-2 d-none"></div>
+                @if($invoice->exists && $invoice->relationLoaded('attachments') && $invoice->attachments->isNotEmpty())
+                    <div class="small text-muted mt-2">
+                        Adjuntos actuales:
+                        @foreach($invoice->attachments as $att)
+                            <a href="{{ route('supplier-invoices.attachments.show', [$invoice, $att]) }}" target="_blank" class="me-2">{{ $att->filename }}</a>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </div>
+
+        @if($errors->has('invoice_number'))
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" name="confirm_duplicate" id="confirm-duplicate" value="1" @checked(old('confirm_duplicate'))>
+                <label class="form-check-label text-danger" for="confirm-duplicate">
+                    Permitir número de factura duplicado (confirmar que es un documento distinto)
+                </label>
+            </div>
         @endif
 
         <div class="row g-3 mb-3">
@@ -800,6 +842,169 @@
             }
         });
         updateSummary();
+
+        // ---------- Lectura local de foto o PDF (OCR / PDF Nivel 0) ----------
+        const ocrBtn = document.getElementById('ocr-extract-btn');
+        const expressBtn = document.getElementById('ocr-express-btn');
+        const ocrFileInput = document.getElementById('invoice-attachment-input');
+        const ocrStatus = document.getElementById('ocr-status');
+        const tempTokenInput = document.getElementById('temp-attachment-token');
+        const extractUrl = @json(route('supplier-invoices.extract'));
+
+        function setOcrBanner(type, html) {
+            if (!ocrStatus) return;
+            ocrStatus.className = 'alert alert-' + type + ' py-2 px-3 small mb-0 mt-2';
+            ocrStatus.innerHTML = html;
+            ocrStatus.classList.remove('d-none');
+        }
+
+        function escHtml(str) {
+            const d = document.createElement('div');
+            d.textContent = str == null ? '' : String(str);
+            return d.innerHTML;
+        }
+
+        expressBtn?.addEventListener('click', () => {
+            itemsBody.querySelectorAll('tr').forEach((tr) => {
+                field(tr, 'product_id').value = '';
+                const s = tr.querySelector('.product-search');
+                if (s) { s.value = ''; s.dataset.selectedLabel = ''; }
+                tr.classList.remove('table-success', 'table-warning', 'table-info');
+            });
+            setOcrBanner('secondary', '<strong>Modo CxP Express aplicado:</strong> se limpiaron los vínculos de inventario. Puedes revisar totales y guardar solo la Cuenta por Pagar.');
+        });
+
+        ocrBtn?.addEventListener('click', async () => {
+            const file = ocrFileInput?.files?.[0];
+            if (!file) {
+                setOcrBanner('warning', 'Selecciona primero una foto o PDF de la factura.');
+                return;
+            }
+
+            ocrBtn.disabled = true;
+            setOcrBanner('info', 'Leyendo documento en servidor local (sin salir de tu red)…');
+
+            try {
+                const fd = new FormData();
+                fd.append('file', file);
+                const res = await fetch(extractUrl, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+                    body: fd,
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    setOcrBanner('danger', escHtml(data.message || 'No se pudo leer el documento. Puedes cargarlo manualmente.'));
+                    return;
+                }
+
+                if (data.temp_attachment_token && tempTokenInput) {
+                    tempTokenInput.value = data.temp_attachment_token;
+                    ocrFileInput.value = '';
+                }
+
+                const ext = data.extracted || {};
+
+                // Encabezado
+                if (data.supplier_match?.id) {
+                    const supSel = form.querySelector('[name="supplier_id"]');
+                    if (supSel) supSel.value = String(data.supplier_match.id);
+                }
+                if (ext.invoice_number) form.querySelector('[name="invoice_number"]').value = ext.invoice_number;
+                if (ext.control_number) form.querySelector('[name="control_number"]').value = ext.control_number;
+                if (ext.support_type) form.querySelector('[name="support_type"]').value = ext.support_type;
+                if (ext.date) {
+                    dateInput.value = ext.date;
+                    rateEdited = false;
+                    applyRateForIssueDate(false);
+                }
+                if (ext.due_date) form.querySelector('[name="due_date"]').value = ext.due_date;
+                if (ext.currency) form.querySelector('[name="currency"]').value = ext.currency === 'VES' ? 'VES' : 'USD';
+                if (ext.total_neto_doc != null) {
+                    const amtField = ext.currency === 'VES' ? 'amount_bs' : 'amount_usd';
+                    form.querySelector(`[name="${amtField}"]`).value = Number(ext.total_neto_doc).toFixed(2);
+                }
+
+                // Renglones
+                const items = Array.isArray(ext.items) ? ext.items : [];
+                if (items.length > 0) {
+                    itemsBody.innerHTML = '';
+                    items.forEach((it) => {
+                        const tr = buildRow(rowIndex++);
+                        if (it.match_status === 'green') tr.classList.add('table-success');
+                        else if (it.match_status === 'yellow') tr.classList.add('table-warning');
+                        else if (it.match_status === 'blue') tr.classList.add('table-info');
+
+                        if (it.product_id) {
+                            field(tr, 'product_id').value = String(it.product_id);
+                            const ps = tr.querySelector('.product-search');
+                            if (ps) {
+                                ps.value = it.product_label || '';
+                                ps.dataset.selectedLabel = ps.value;
+                            }
+                        }
+                        field(tr, 'description').value = it.full_description || it.description || '';
+                        if (it.suggested_unit) {
+                            const uEl = field(tr, 'unit');
+                            const opt = Array.from(uEl.options).find((o) => o.value === it.suggested_unit);
+                            if (opt) uEl.value = opt.value;
+                        }
+                        if (it.suggested_unit_factor && Number(it.suggested_unit_factor) > 1) {
+                            field(tr, 'unit_factor').value = Number(it.suggested_unit_factor);
+                        }
+                        if (it.quantity != null) field(tr, 'quantity').value = it.quantity;
+                        if (it.unit_cost != null) field(tr, 'unit_cost').value = it.unit_cost;
+                        if (it.tax_rate != null) {
+                            const tEl = field(tr, 'tax_rate');
+                            const rateStr = String(Number(it.tax_rate));
+                            const opt = Array.from(tEl.options).find((o) => Number(o.value) === Number(rateStr));
+                            if (opt) tEl.value = opt.value;
+                        }
+
+                        const badges = [];
+                        if (it.match_source === 'alias') badges.push('Alias aprendido');
+                        else if (it.match_source === 'fuzzy') badges.push('Sugerido (revisar)');
+                        else if (it.match_source === 'new') badges.push('Sin vínculo en catálogo');
+                        if (it.pack_size_hint && Number(it.pack_size_hint) > 1) badges.push('Empaque detectado: ×' + it.pack_size_hint);
+                        if (it.warning) badges.push('Aviso: ' + it.warning);
+
+                        if (badges.length) {
+                            const note = document.createElement('div');
+                            note.className = 'small text-muted mt-1';
+                            note.textContent = badges.join(' · ');
+                            field(tr, 'description').after(note);
+                        }
+
+                        itemsBody.appendChild(tr);
+                        recalcRow(tr);
+                    });
+                    expressBtn?.classList.remove('d-none');
+                }
+
+                updateSummary();
+
+                const parts = [];
+                if (data.duplicate_invoice) {
+                    const dup = data.duplicate_invoice;
+                    const msg = dup.is_note_upgrade
+                        ? `<strong>Nota de entrega previa detectada (#${dup.id}):</strong> ya existe «${escHtml(dup.invoice_number)}» como nota de entrega. <a href="${escHtml(dup.edit_url)}" class="alert-link">Edítala aquí</a> para actualizarla a Factura Fiscal sin duplicar la deuda.`
+                        : `<strong>Posible duplicado (#${dup.id}):</strong> ya existe «${escHtml(dup.invoice_number)}» (${escHtml(dup.supplier_name)}). <a href="${escHtml(dup.show_url)}" class="alert-link">Ver documento existente</a>.`;
+                    parts.push('<div class="mb-1 text-danger">' + msg + '</div>');
+                }
+                parts.push(
+                    `<strong>Lectura completada (${escHtml(ext.source_mode || data.driver)} · ${data.elapsed_ms || 0} ms):</strong> `
+                    + `${ext.items_math_ok || 0}/${ext.items_count || 0} renglones cuadrados`
+                    + (ext.totals_match ? ' · Total verificado.' : ' · Revisa los renglones en amarillo.')
+                    + (data.supplier_match ? ` · Proveedor detectado: <strong>${escHtml(data.supplier_match.name)}</strong>.` : ' · Selecciona el proveedor.')
+                    + ` Archivo adjuntado listo para guardar.`
+                );
+                setOcrBanner(data.duplicate_invoice ? 'warning' : (ext.totals_match ? 'success' : 'warning'), parts.join(''));
+            } catch (err) {
+                setOcrBanner('danger', 'No se pudo contactar con el servicio local de lectura. Puedes llenar la factura manualmente.');
+            } finally {
+                ocrBtn.disabled = false;
+            }
+        });
     })();
 </script>
 @endpush

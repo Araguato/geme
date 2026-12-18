@@ -1,4 +1,6 @@
-/vendor/
+/vendor
+__pycache__/
+*.pyc/
 node_modules/
 npm-debug.log
 yarn-error.log

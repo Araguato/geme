@@ -100,6 +100,8 @@ class PurchaseService
             $invoice->recalculateTotals();
             $invoice->save();
 
+            \App\Services\InvoiceOcr\SupplierInvoiceMatcher::learnAliasesFromInvoice($invoice);
+
             // Compra según soporte: solo la factura entra al libro de compras fiscal.
             // El inventario entró siempre; con ticket o sin papel queda en la lista de sin soporte,
             // y con nota de entrega del proveedor espera su factura.

@@ -73,6 +73,25 @@
                     <div>{{ $invoice->notes }}</div>
                 </div>
             @endif
+
+            @if($invoice->attachments->isNotEmpty())
+                <div class="mt-3 pt-2 border-top">
+                    <strong>Documentos adjuntos (almacenamiento privado):</strong>
+                    <ul class="list-unstyled mb-0 mt-1">
+                        @foreach($invoice->attachments as $att)
+                            <li class="d-flex align-items-center gap-2 mb-1">
+                                <span class="badge bg-secondary">{{ $att->label ?: 'Adjunto' }}</span>
+                                <a href="{{ route('supplier-invoices.attachments.show', [$invoice, $att]) }}" target="_blank" rel="noopener">
+                                    {{ $att->filename }}
+                                </a>
+                                @if($att->size)
+                                    <span class="small text-muted">({{ number_format($att->size / 1024, 1) }} KB)</span>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
         </div>
     </div>
 

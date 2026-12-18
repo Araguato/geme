@@ -62,6 +62,11 @@ class SupplierInvoice extends Model
         return $this->hasMany(SupplierPayment::class);
     }
 
+    public function attachments()
+    {
+        return $this->morphMany(Attachment::class, 'attachable')->latest('id');
+    }
+
     public function getPaidUsdAttribute(): float
     {
         return $this->payments->sum(function (SupplierPayment $payment) {

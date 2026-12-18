@@ -20,6 +20,24 @@ Dieses Dokument hält fest, welche Änderungen (insbesondere an der Datenbank) z
 
 ---
 
+## 2026-12-18 – Captura local OCR/PDF de facturas de proveedores, adjuntos privados y alias aprendidos
+
+- **Branch/Tag:** `master`
+- **Feature/Beschreibung:** Adjuntos privados (`Attachment` en `storage/app/private`) en facturas de proveedor con visor autenticado por rol financiero, validación anti-duplicados por `(supplier_id, invoice_number)` y aviso de actualización Nota de entrega → Factura fiscal, tabla `supplier_product_aliases` con aprendizaje automático al guardar, `InvoiceExtractorInterface` + `LocalOcrInvoiceExtractor`, botón *Leer y pre-llenar* + *Modo CxP Express* en `/supplier-invoices/create`, y microservicio *stateless* `services/ocr/` (`geme-ocr`: `pypdf` Nivel 0 + `RapidOCR ONNX` Nivel 1A).
+- **Neue Migrationen:**
+  - `2026_12_18_100000_create_supplier_product_aliases_table`
+- **Betroffene Tabellen:**
+  - `supplier_product_aliases` (neue Tabelle)
+  - `attachments` (polymorphe Verknüpfung zu `SupplierInvoice`)
+- **Lokale Schritte:**
+  - `php artisan migrate`
+  - `php vendor/bin/phpunit` (231 tests, 1579 assertions)
+- **Server/CapRover Schritte:**
+  - App interna **`geme-ocr`** (sin dominio público, puerto `8000`, límites `1073741824` bytes RAM / `1000000000` NanoCPUs, `OCR_INTERNAL_TOKEN`, deploy desde `services/ocr/`)
+  - En la app GEME (`tienda.quorixtech.eu`): añadir `INVOICE_OCR_URL=http://srv-captain--geme-ocr:8000`, `INVOICE_OCR_TOKEN=<token>`, `INVOICE_OCR_TIMEOUT=30` y **Deploy + Force Build** (migración y `view:clear`/`route:clear` corren automáticamente al iniciar).
+
+---
+
 ## 2026-12-17 – Portal público Pago Móvil (`/pagar`), visibilidad en catálogo (`show_in_catalog`) y feed WhatsApp Business
 
 - **Branch/Tag:** `master`

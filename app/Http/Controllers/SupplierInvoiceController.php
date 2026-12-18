@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Attachment;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Setting;
@@ -11,8 +12,12 @@ use App\Models\Supplier;
 use App\Models\SupplierInvoice;
 use App\Models\Warehouse;
 use App\Services\ExchangeRateService;
+use App\Services\InvoiceOcr\InvoiceExtractorInterface;
 use App\Services\PurchaseService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class SupplierInvoiceController extends Controller
 {
@@ -61,6 +66,7 @@ class SupplierInvoiceController extends Controller
             'unitOptions' => $this->unitOptions(),
             'taxOptions' => self::TAX_OPTIONS,
             'rateHistory' => $this->rateHistory(),
+            'ocrEnabled' => app(InvoiceExtractorInterface::class)->isConfigured(),
             'mode' => 'create',
         ]);
     }
@@ -76,6 +82,8 @@ class SupplierInvoiceController extends Controller
             warehouseId: $request->integer('warehouse_id') ?: null,
         );
 
+        $this->persistAttachment($request, $invoice);
+
         return redirect()->route('supplier-invoices.show', $invoice)
             ->with('status', 'Factura registrada correctamente.');
     }
@@ -85,7 +93,7 @@ class SupplierInvoiceController extends Controller
         $suppliers = Supplier::with('party')->orderByDesc('id')->get();
         $bcvRate = (float) Setting::get('bcv_rate', 0);
 
-        $supplierInvoice->loadMissing(['items.product']);
+        $supplierInvoice->loadMissing(['items.product', 'attachments']);
         $prefetchedProducts = $this->prefetchProductsForForm($supplierInvoice);
 
         return view('admin.suppliers.invoices.form', [
@@ -99,6 +107,7 @@ class SupplierInvoiceController extends Controller
             'unitOptions' => $this->unitOptions(),
             'taxOptions' => self::TAX_OPTIONS,
             'rateHistory' => $this->rateHistory(),
+            'ocrEnabled' => app(InvoiceExtractorInterface::class)->isConfigured(),
             // Al editar se mantiene el depósito donde entró la mercancía
             'selectedWarehouseId' => StockMovement::where('reference_type', 'supplier_invoice')
                 ->where('reference_id', $supplierInvoice->id)
@@ -111,7 +120,7 @@ class SupplierInvoiceController extends Controller
 
     public function update(Request $request, SupplierInvoice $supplierInvoice)
     {
-        [$invoiceData, $itemsData] = $this->validateData($request);
+        [$invoiceData, $itemsData] = $this->validateData($request, $supplierInvoice);
 
         $invoice = PurchaseService::saveInvoiceWithItems(
             invoiceData: $invoiceData,
@@ -121,13 +130,15 @@ class SupplierInvoiceController extends Controller
             warehouseId: $request->integer('warehouse_id') ?: null,
         );
 
+        $this->persistAttachment($request, $invoice);
+
         return redirect()->route('supplier-invoices.show', $invoice)
             ->with('status', 'Factura actualizada correctamente.');
     }
 
     public function show(SupplierInvoice $supplierInvoice)
     {
-        $supplierInvoice->load(['supplier.party', 'payments', 'items.product']);
+        $supplierInvoice->load(['supplier.party', 'payments', 'items.product', 'attachments']);
         $bcvRate = (float) Setting::get('bcv_rate', 0);
 
         return view('admin.suppliers.invoices.show', [
@@ -167,9 +178,10 @@ class SupplierInvoiceController extends Controller
         ])->values()->all();
     }
 
-    protected function validateData(Request $request): array
+    protected function validateData(Request $request, ?SupplierInvoice $existingInvoice = null): array
     {
         $bcvRate = (float) Setting::get('bcv_rate', 0);
+        $maxUploadKb = max(1024, (int) config('invoice_ocr.max_upload_kb', 10240));
 
         $data = $request->validate([
             'supplier_id' => 'required|exists:suppliers,id',
@@ -189,6 +201,9 @@ class SupplierInvoiceController extends Controller
             'notes' => 'nullable|string',
             'withholding_amount' => 'nullable|numeric|min:0',
             'warehouse_id' => 'nullable|exists:warehouses,id',
+            'attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:' . $maxUploadKb],
+            'temp_attachment_token' => 'nullable|uuid',
+            'confirm_duplicate' => 'nullable|boolean',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'nullable|exists:products,id',
             'items.*.description' => 'nullable|string|max:255',
@@ -201,6 +216,24 @@ class SupplierInvoiceController extends Controller
             'items.*.subtotal' => 'nullable|numeric|min:0',
             'items.*.total' => 'nullable|numeric|min:0',
         ]);
+
+        // Anti-duplicados: mismo proveedor + mismo número de factura/nota de entrega
+        $invNumber = trim((string) ($data['invoice_number'] ?? ''));
+        if ($invNumber !== '' && !$request->boolean('confirm_duplicate')) {
+            $dupQuery = SupplierInvoice::query()
+                ->where('supplier_id', (int) $data['supplier_id'])
+                ->whereRaw('LOWER(invoice_number) = ?', [mb_strtolower($invNumber)]);
+            if ($existingInvoice?->exists) {
+                $dupQuery->where('id', '!=', $existingInvoice->id);
+            }
+            $duplicate = $dupQuery->first();
+            if ($duplicate) {
+                $tipo = ($duplicate->support_type ?? 'factura') === 'nota_entrega' ? 'nota de entrega' : 'factura';
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'invoice_number' => "Ya existe una {$tipo} registrada con el número «{$invNumber}» para este proveedor (ID #{$duplicate->id}). Edita ese documento si quieres actualizarlo a factura fiscal, o marca «Permitir número duplicado» si realmente es otro documento.",
+                ]);
+            }
+        }
 
         // Normalizar montos según moneda y tasa de la FECHA DE EMISIÓN (no la fecha de registro)
         $issueDate = \Carbon\Carbon::parse($data['date'])->toDateString();
@@ -252,9 +285,67 @@ class SupplierInvoiceController extends Controller
         $data['withholding_amount'] = $data['withholding_amount'] ?? 0;
 
         $items = $data['items'];
-        unset($data['items'], $data['warehouse_id']);
+        unset($data['items'], $data['warehouse_id'], $data['attachment'], $data['temp_attachment_token'], $data['confirm_duplicate']);
 
         return [$data, $items];
+    }
+
+    protected function persistAttachment(Request $request, SupplierInvoice $invoice): void
+    {
+        $userId = $request->user()?->id;
+
+        if ($request->hasFile('attachment')) {
+            $file = $request->file('attachment');
+            $ext = strtolower($file->getClientOriginalExtension() ?: $file->guessExtension() ?: 'bin');
+            $path = 'supplier-invoices/' . $invoice->id . '/' . Str::uuid()->toString() . '.' . $ext;
+            Storage::disk('local')->put($path, (string) file_get_contents($file->getRealPath()));
+
+            Attachment::create([
+                'attachable_type' => SupplierInvoice::class,
+                'attachable_id' => $invoice->id,
+                'path' => $path,
+                'filename' => $file->getClientOriginalName() ?: ('factura.' . $ext),
+                'mime_type' => $file->getMimeType() ?: 'application/octet-stream',
+                'size' => (int) $file->getSize(),
+                'label' => $invoice->support_type === 'nota_entrega' ? 'Nota de entrega' : 'Factura',
+                'created_by' => $userId,
+                'updated_by' => $userId,
+            ]);
+
+            return;
+        }
+
+        $token = trim((string) $request->input('temp_attachment_token', ''));
+        if ($token === '') {
+            return;
+        }
+
+        $meta = Cache::pull('invoice_ocr_tmp:' . $token);
+        if (!is_array($meta) || empty($meta['path'])) {
+            return;
+        }
+        if ($userId && !empty($meta['user_id']) && (int) $meta['user_id'] !== (int) $userId) {
+            return;
+        }
+        if (!Storage::disk('local')->exists($meta['path'])) {
+            return;
+        }
+
+        $ext = strtolower(pathinfo((string) $meta['path'], PATHINFO_EXTENSION) ?: 'bin');
+        $finalPath = 'supplier-invoices/' . $invoice->id . '/' . Str::uuid()->toString() . '.' . $ext;
+        Storage::disk('local')->move($meta['path'], $finalPath);
+
+        Attachment::create([
+            'attachable_type' => SupplierInvoice::class,
+            'attachable_id' => $invoice->id,
+            'path' => $finalPath,
+            'filename' => (string) ($meta['filename'] ?? ('factura.' . $ext)),
+            'mime_type' => (string) ($meta['mime_type'] ?? 'application/octet-stream'),
+            'size' => (int) ($meta['size'] ?? 0),
+            'label' => $invoice->support_type === 'nota_entrega' ? 'Nota de entrega (OCR)' : 'Factura (OCR)',
+            'created_by' => $userId,
+            'updated_by' => $userId,
+        ]);
     }
 
     protected function prefetchProductsForForm(?SupplierInvoice $invoice = null)
