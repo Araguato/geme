@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AuditLog;
 use App\Models\Category;
+use App\Models\CustomerGroup;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Party;
@@ -12,6 +13,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\CustomerInsightsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class MarketingTest extends TestCase
@@ -195,5 +197,172 @@ class MarketingTest extends TestCase
         $this->assertSame('34612345678', CustomerInsightsService::whatsappNumber('0034 612 345 678'));
         $this->assertNull(CustomerInsightsService::whatsappNumber('123'));
         $this->assertNull(CustomerInsightsService::whatsappNumber(null));
+    }
+
+    public function test_customer_groups_crud_filtering_and_export(): void
+    {
+        $admin = $this->user('admin');
+        $ana = $this->customer('Ana Tecno', true, '04141111111');
+        $luis = $this->customer('Luis Otros', true, '04142222222');
+
+        $this->actingAs($admin)->post('/marketing/grupos', [
+            'name' => 'Clientes Tecno',
+            'color' => 'success',
+            'description' => 'Interesados en accesorios',
+        ])->assertRedirect();
+
+        $group = CustomerGroup::where('name', 'Clientes Tecno')->firstOrFail();
+
+        $this->actingAs($admin)->post("/marketing/clientes/{$ana->id}/grupos", [
+            'group_ids' => [$group->id],
+        ])->assertRedirect();
+
+        $filtered = collect(
+            $this->actingAs($admin)->get("/marketing?group_id={$group->id}")->viewData('customers')->items()
+        )->pluck('name')->all();
+        $this->assertSame(['Ana Tecno'], $filtered);
+
+        $csv = $this->actingAs($admin)->get("/marketing/exportar?group_id={$group->id}")->assertOk()->streamedContent();
+        $this->assertStringContainsString('Ana Tecno', $csv);
+        $this->assertStringContainsString('Clientes Tecno', $csv);
+        $this->assertStringNotContainsString('Luis Otros', $csv);
+
+        $this->actingAs($admin)->delete("/marketing/grupos/{$group->id}")->assertRedirect();
+        $this->assertDatabaseMissing('customer_groups', ['id' => $group->id]);
+        $this->assertDatabaseHas('parties', ['id' => $ana->id]);
+    }
+
+    public function test_contact_import_from_vcard_csv_and_text_deduplicates_by_phone(): void
+    {
+        $admin = $this->user('admin');
+        $existing = $this->customer('María Existente', false, '0414-1234567');
+
+        $vcfContent = implode("\r\n", [
+            'BEGIN:VCARD',
+            'VERSION:3.0',
+            'FN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Jos=C3=A9 P=C3=A9rez',
+            'TEL;TYPE=CELL:+58 412 845-0418',
+            'EMAIL:jose@example.com',
+            'CATEGORIES:Clientes Tecno,VIP',
+            'END:VCARD',
+            'BEGIN:VCARD',
+            'VERSION:3.0',
+            'FN:Maria Duplicada',
+            'TEL:+58 414 1234567',
+            'END:VCARD',
+        ]);
+
+        $vcfFile = UploadedFile::fake()->createWithContent('contactos.vcf', $vcfContent);
+
+        $this->actingAs($admin)->post('/marketing/importar', [
+            'file' => $vcfFile,
+            'new_group_name' => 'WhatsApp Antiguos',
+            'opt_in' => '1',
+        ])->assertRedirect('/marketing');
+
+        $jose = Party::where('email', 'jose@example.com')->firstOrFail();
+        $this->assertSame('José Pérez', $jose->name);
+        $this->assertTrue($jose->marketing_opt_in);
+        $this->assertSame('importacion', $jose->marketing_opt_in_source);
+        $this->assertEqualsCanonicalizing(
+            ['Clientes Tecno', 'VIP', 'WhatsApp Antiguos'],
+            $jose->groups()->pluck('name')->all()
+        );
+
+        // El contacto duplicado por teléfono (+58 414 1234567 == 0414-1234567) se fusiona sin duplicar
+        $this->assertSame(2, Party::customers()->count());
+        $existing->refresh();
+        $this->assertTrue($existing->marketing_opt_in);
+        $this->assertContains('WhatsApp Antiguos', $existing->groups()->pluck('name')->all());
+
+        // Pegado rápido
+        $this->actingAs($admin)->post('/marketing/importar', [
+            'contacts_text' => "Pedro Rápido, 04249998877\nSin teléfono ni correo",
+            'opt_in' => '0',
+        ])->assertRedirect('/marketing');
+
+        $pedro = Party::where('name', 'Pedro Rápido')->firstOrFail();
+        $this->assertFalse($pedro->marketing_opt_in);
+        $this->assertSame(3, Party::customers()->count());
+
+        $this->assertSame(2, AuditLog::where('action', 'marketing.contacts.import')->count());
+    }
+
+    public function test_bulk_actions_assign_groups_and_opt_in(): void
+    {
+        $admin = $this->user('admin');
+        $group = CustomerGroup::create(['name' => 'Mayoristas', 'color' => 'warning']);
+        $a = $this->customer('Cliente A', false, '04140000001');
+        $b = $this->customer('Cliente B', false, '04140000002');
+
+        $this->actingAs($admin)->post('/marketing/clientes/lote', [
+            'party_ids' => [$a->id, $b->id],
+            'action' => 'attach_group',
+            'group_id' => $group->id,
+        ])->assertRedirect();
+
+        $this->assertSame(2, $group->parties()->count());
+
+        $this->actingAs($admin)->post('/marketing/clientes/lote', [
+            'party_ids' => [$a->id],
+            'action' => 'grant_opt_in',
+        ])->assertRedirect();
+
+        $this->assertTrue($a->fresh()->marketing_opt_in);
+        $this->assertFalse($b->fresh()->marketing_opt_in);
+
+        $this->actingAs($admin)->post('/marketing/clientes/lote', [
+            'party_ids' => [$a->id],
+            'action' => 'detach_group',
+            'group_id' => $group->id,
+        ])->assertRedirect();
+
+        $this->assertSame(1, $group->parties()->count());
+    }
+
+    public function test_marketing_provides_public_catalog_products_for_whatsapp_campaigns(): void
+    {
+        $admin = $this->user('admin');
+        $cat = Category::create(['name' => 'Tecno · Audífonos', 'is_active' => true, 'show_in_catalog' => true]);
+        $visible = Product::create([
+            'category_id' => $cat->id,
+            'sku' => 'HNY-0001',
+            'name' => 'Audífono Pro',
+            'price' => 12.93,
+            'tax_rate' => 16.00,
+            'is_tax_inclusive' => false,
+            'is_active' => true,
+            'show_in_catalog' => true,
+        ]);
+        Product::create([
+            'category_id' => $cat->id,
+            'sku' => 'HID-0001',
+            'name' => 'Producto Oculto',
+            'price' => 5.00,
+            'is_active' => true,
+            'show_in_catalog' => false,
+        ]);
+
+        $response = $this->actingAs($admin)->get('/marketing')->assertOk();
+        $catalogProducts = collect($response->viewData('catalogProducts'));
+
+        $this->assertCount(1, $catalogProducts);
+        $item = $catalogProducts->first();
+        $this->assertSame($visible->id, $item['id']);
+        $this->assertSame(15.0, $item['final_price']);
+        $this->assertStringContainsString('/catalogo/' . $visible->id, $item['url']);
+    }
+
+    public function test_non_management_roles_cannot_use_new_marketing_endpoints(): void
+    {
+        $vendedor = $this->user('vendedor');
+        $party = $this->customer('Ana');
+        $group = CustomerGroup::create(['name' => 'VIP', 'color' => 'primary']);
+
+        $this->actingAs($vendedor)->post('/marketing/grupos', ['name' => 'Hack'])->assertForbidden();
+        $this->actingAs($vendedor)->delete("/marketing/grupos/{$group->id}")->assertForbidden();
+        $this->actingAs($vendedor)->post('/marketing/importar', ['contacts_text' => 'X, 04141234567'])->assertForbidden();
+        $this->actingAs($vendedor)->post('/marketing/clientes/lote', ['party_ids' => [$party->id], 'action' => 'grant_opt_in'])->assertForbidden();
+        $this->actingAs($vendedor)->post("/marketing/clientes/{$party->id}/grupos", ['group_ids' => [$group->id]])->assertForbidden();
     }
 }

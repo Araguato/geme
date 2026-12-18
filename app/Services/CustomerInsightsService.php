@@ -63,11 +63,17 @@ class CustomerInsightsService
         $favorite = $this->favoriteCategories();
 
         $rows = Party::customers()
+            ->with('groups:id,name,color')
             ->get(['id', 'name', 'document_type', 'document_number', 'phone', 'email', 'is_active', 'marketing_opt_in', 'marketing_opt_in_at', 'marketing_opt_in_source', 'created_at'])
             ->map(function (Party $p) use ($agg, $favorite, $now) {
                 $a = $agg->get($p->id);
                 $last = $a ? Carbon::parse($a->last_at) : null;
                 $first = $a ? Carbon::parse($a->first_at) : null;
+                $groups = $p->groups->map(fn ($g) => [
+                    'id' => $g->id,
+                    'name' => $g->name,
+                    'color' => $g->color ?: 'primary',
+                ])->values()->all();
 
                 return [
                     'id' => $p->id,
@@ -79,6 +85,8 @@ class CustomerInsightsService
                     'opt_in' => (bool) $p->marketing_opt_in,
                     'opt_in_at' => $p->marketing_opt_in_at,
                     'opt_in_source' => $p->marketing_opt_in_source,
+                    'groups' => $groups,
+                    'group_ids' => array_column($groups, 'id'),
                     'orders' => (int) ($a->orders ?? 0),
                     'orders_90' => (int) ($a->orders_90 ?? 0),
                     'net' => round((float) ($a->net ?? 0), 2),

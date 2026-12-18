@@ -61,4 +61,9 @@ class Party extends Model
     {
         return $this->hasOne(Employee::class);
     }
+
+    public function groups()
+    {
+        return $this->belongsToMany(CustomerGroup::class, 'customer_group_party');
+    }
 }

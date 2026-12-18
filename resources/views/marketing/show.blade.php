@@ -5,7 +5,13 @@
 @php
     $money = fn ($v) => '$ ' . number_format((float) $v, 2, ',', '.');
     $qty = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, ',', '.'), '0'), ',');
-    $sourceLabels = ['tpv' => 'TPV', 'registro_web' => 'registro en la tienda en línea', 'ficha' => 'ficha del cliente'];
+    $sourceLabels = [
+        'tpv' => 'TPV',
+        'registro_web' => 'registro en la tienda en línea',
+        'ficha' => 'ficha del cliente',
+        'importacion' => 'importación de contactos',
+        'lote' => 'acción en lote',
+    ];
     $statusLabels = ['completed' => ['Completada', 'success'], 'pending' => ['Pendiente', 'warning'], 'cancelled' => ['Anulada', 'secondary']];
 @endphp
 
@@ -20,6 +26,9 @@
             @if($party->email) · <i class="bi bi-envelope"></i> {{ $party->email }} @endif
         </div>
         <div class="mt-1">
+            @foreach($stats['groups'] ?? [] as $g)
+                <span class="badge bg-{{ $g['color'] }} fw-normal"><i class="bi bi-tag-fill"></i> {{ $g['name'] }}</span>
+            @endforeach
             @foreach($stats['segments'] ?? [] as $s)
                 <span class="badge rounded-pill bg-secondary bg-opacity-50 fw-normal"><i class="bi {{ $segments[$s]['icon'] }}"></i> {{ $segments[$s]['label'] }}</span>
             @endforeach
@@ -50,6 +59,24 @@
 </div>
 
 @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
+
+@if($allGroups->isNotEmpty())
+<div class="card mb-3">
+    <div class="card-header py-2 small fw-semibold"><i class="bi bi-tags"></i> Grupos de este cliente</div>
+    <form method="POST" action="{{ route('marketing.customers.groups', $party) }}" class="card-body py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        @csrf
+        <div class="d-flex flex-wrap gap-2">
+            @foreach($allGroups as $g)
+                <label class="form-check form-check-inline small border rounded px-2 py-1 mb-0">
+                    <input class="form-check-input" type="checkbox" name="group_ids[]" value="{{ $g->id }}" @checked(in_array($g->id, $customerGroupIds, true))>
+                    <span class="badge bg-{{ $g->color }}">{{ $g->name }}</span>
+                </label>
+            @endforeach
+        </div>
+        <button type="submit" class="btn btn-outline-primary btn-sm">Guardar grupos</button>
+    </form>
+</div>
+@endif
 
 <div class="row g-2 mb-3">
     <div class="col-6 col-lg-3"><div class="card card-body py-2 h-100">

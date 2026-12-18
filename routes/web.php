@@ -308,8 +308,13 @@ Route::middleware(['auth', $finance])->group(function () {
 Route::middleware(['auth', $management])->group(function () {
     Route::get('marketing', [MarketingController::class, 'index'])->name('marketing.index');
     Route::get('marketing/exportar', [MarketingController::class, 'export'])->name('marketing.export');
+    Route::post('marketing/importar', [MarketingController::class, 'importContacts'])->name('marketing.import');
+    Route::post('marketing/grupos', [MarketingController::class, 'storeGroup'])->name('marketing.groups.store');
+    Route::delete('marketing/grupos/{group}', [MarketingController::class, 'destroyGroup'])->name('marketing.groups.destroy');
+    Route::post('marketing/clientes/lote', [MarketingController::class, 'bulkAction'])->name('marketing.customers.bulk');
     Route::get('marketing/clientes/{party}', [MarketingController::class, 'show'])->name('marketing.customers.show');
     Route::post('marketing/clientes/{party}/consentimiento', [MarketingController::class, 'consent'])->name('marketing.customers.consent');
+    Route::post('marketing/clientes/{party}/grupos', [MarketingController::class, 'syncCustomerGroups'])->name('marketing.customers.groups');
 });
 
 // Nómina (admin y supervisor)
