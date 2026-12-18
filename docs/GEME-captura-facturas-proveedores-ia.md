@@ -18,10 +18,11 @@
 3. **Principio innegociable:** La IA **nunca guarda directamente** una factura de proveedor. Solo extrae, valida matemáticamente y **pre-llena un borrador** para aprobación humana en pocos segundos.
 4. **Arquitectura desacoplada por motor (`InvoiceExtractorInterface`):** Permite elegir el motor de extracción según el tamaño del VPS, el perfil del negocio y el nivel de privacidad deseado:
    - **Determinista (sin IA):** PDF con texto, XML/JSON de imprenta digital o CSV.
-   - **Local 100 % CPU (sin GPU, privacidad total):** `PaddleOCR` + LLM pequeño de texto (`3B`) en cola asíncrona.
+   - **Ultra-liviano 100 % local en CPU sin LLM *(recomendado para VPS de 8 GB RAM)*:** microservicio `geme-ocr` con `OpenCV` + `RapidOCR (PP-OCRv4 ONNX)` + parser geométrico por coordenadas `(x, y)` y validación matemática (`~350–500 MB` RAM pico, `2–5 s/foto`, techo duro de `1 GB` RAM / `1 vCPU`).
+   - **Local 100 % CPU con respaldo LLM pequeño (opcional):** `PaddleOCR`/`RapidOCR` + LLM pequeño de texto (`1.5B–3B`) solo cuando una factura atípica no cuadre matemáticamente.
    - **API de Visión UE *Zero Data Retention*:** máxima precisión en fotos difíciles sin carga en el VPS (~\$0,30–\$1,00/mes por tienda).
    - **GPU local o dedicada (alto volumen):** `vLLM`/`Ollama` + `Qwen2.5-VL-7B/8B` para fábricas o múltiples tiendas.
-5. **Protección del TPV:** En servidores CapRover sin GPU, toda extracción debe ejecutarse en **cola asíncrona** con límites estrictos de CPU/RAM (`concurrency = 1`) para garantizar que el punto de venta (TPV) y MySQL jamás se bloqueen.
+5. **Protección del TPV y aislamiento multi-cliente:** Un único contenedor `geme-ocr` compartido en red privada interna de CapRover, **100 % *stateless*** (sin base de datos, sin disco y sin guardar contenido en logs), con límites duros (`1 GB RAM / 1 vCPU`) y cola secuencial (`concurrency = 1`). Todas las fotos adjuntas, borradores y alias permanecen aislados dentro de la instancia y base de datos propia de cada cliente.
 
 ---
 
@@ -110,24 +111,35 @@ flowchart LR
 ### 5.2 Motores soportados bajo `InvoiceExtractorInterface`
 
 1. **Nivel 0 — Determinista sin IA (CPU mínimo, 0 coste):**
-   - Extracción directa de PDF con texto seleccionable, XML/JSON de imprentas digitales o CSV de proveedores. Precisión 100 % en números y cero consumo de IA.
-2. **Nivel 1 — Pipeline 100 % local en CPU (sin GPU, privacidad absoluta):**
-   - Paso 1: **PaddleOCR (`PP-Structure`)** o **RapidOCR** en contenedor Docker interno para extraer texto y columnas en 2–5 s en CPU.
-   - Paso 2: **LLM pequeño de solo texto (`Qwen2.5-3B-Instruct` o `Llama-3.2-3B`)** en `Ollama` con *Structured Outputs* (`response_format` JSON) para mapear las columnas al esquema de GEME.
-   - *Ventaja:* Ningún dato sale del VPS y alucina menos dígitos que un VLM diminuto.
-   - *Limitación realista:* En fotos con sombras fuertes, dobladas o tinta matricial muy tenue, la alineación de columnas en OCR CPU puede perder precisión (~80–90 %) frente a un modelo de visión moderno.
-3. **Nivel 2 — API de Visión en la UE con *Zero Data Retention* (sin GPU en el VPS):**
+   - Extracción directa de PDF con texto seleccionable (`pypdf`/`pdftotext`), XML/JSON de imprentas digitales o CSV de proveedores. Precisión 100 % en números, `< 50 MB` RAM y `0,1 s`.
+2. **Nivel 1A — Ultra-liviano 100 % local en CPU sin LLM (`geme-ocr`: `OpenCV` + `RapidOCR ONNX` + Parser geométrico/matemático) — *Recomendado para VPS de 8 GB RAM*:**
+   - Pre-procesamiento con `OpenCV` (corrección de contraste/sombras e inclinación).
+   - **RapidOCR (`PP-OCRv4` en `ONNX Runtime`)**: devuelve cada palabra con sus coordenadas `(x, y)` en **2–5 s en CPU** y solo **~350–500 MB de RAM pico** (~80–150 MB en reposo), muy superior a `Tesseract` en fotos de celular.
+   - **Parser determinista por filas/columnas + validación matemática:** reconstruye la tabla usando `(x, y)`, detecta RIF, teléfono de vendedor, `N/ENTREGA` vs `FACTURA`, crédito al pie, `(E)` exento y valida `cantidad × precio = total` en cada renglón. Cero alucinaciones de LLM y mínimo estrés sobre el VPS.
+3. **Nivel 1B — Pipeline local CPU con respaldo LLM pequeño (opcional):**
+   - `RapidOCR`/`PaddleOCR` + LLM pequeño de solo texto (`Qwen2.5-1.5B` o `3B` en `Ollama`) invocado **solo como respaldo** cuando el parser determinista no logre cuadrar el total, descargando el modelo de RAM tras 2–5 minutos de inactividad (`OLLAMA_KEEP_ALIVE`).
+4. **Nivel 2 — API de Visión en la UE con *Zero Data Retention* (sin GPU en el VPS):**
    - Proveedor europeo/UE con DPA y política de cero retención/no entrenamiento (ej. Mistral Pixtral en Francia/UE o endpoint UE empresarial).
    - *Ventaja:* Alta precisión incluso en fotos difíciles tomadas desde el mostrador, latencia de 2–4 s, coste ~\$0,001–\$0,003 por factura y **carga prácticamente nula en el VPS**.
    - Se rige por el consentimiento explícito y registro `AiUsageLog` ya implementados en `AiSettings` (`purpose = 'supplier_invoice_ocr'`).
-4. **Nivel 3 — VLM local con GPU (`Qwen2.5-VL-7B` / `Qwen3-VL-8B` en `vLLM` o `Ollama`):**
+5. **Nivel 3 — VLM local con GPU (`Qwen2.5-VL-7B` / `Qwen3-VL-8B` en `vLLM` o `Ollama`):**
    - Ideal cuando haya un servidor GPU dedicado (propio de QuorixTech en la UE para múltiples clientes o en red local de una fábrica/almacén). Latencia de 2–5 s con privacidad total y alta precisión visual.
 
-### 5.3 Encaje con ISO 27001 y GDPR
+### 5.3 Privacidad multi-cliente (1 contenedor *stateless* vs 1 por cliente) e ISO 27001 / GDPR
 
-- En despliegues privados de QuorixTech (CapRover), el contenedor local (`srv-captain--ia-local`) se comunica solo por la **red interna de Docker**, sin exponerse a Internet, usando `AI_MANAGED_BASE_URL`.
-- En instalaciones *on-premise* de clientes con su propio servidor local, `AiUrlGuard` ya soporta `AI_ALLOW_PRIVATE_URLS=true` para el modo `own`.
-- Las imágenes originales se almacenan en disco privado autenticado y pueden regirse por política de retención documental contable.
+En un VPS de 8 GB RAM **no conviene levantar un contenedor de OCR por cada cliente** (multiplicaría innecesariamente la RAM al cargar el mismo modelo varias veces). La arquitectura segura bajo **ISO 27001** es **un solo contenedor `geme-ocr` compartido, 100 % *stateless***, con aislamiento estricto de datos por instancia:
+
+```text
+[Instancia Cliente A + BD A + Storage A] ──┐
+                                           ├──► [1 contenedor geme-ocr (SIN BD, SIN disco)]
+[Instancia Cliente B + BD B + Storage B] ──┘         (solo RAM: foto → JSON → buffer liberado)
+```
+
+- **Procesamiento 100 % en memoria (*stateless*):** `geme-ocr` no tiene base de datos, no escribe fotos a disco, no guarda caché ni aprende entre llamadas y jamás registra contenido de facturas en logs. Entra imagen → sale JSON → se destruye de RAM al instante.
+- **Datos persistentes 100 % aislados por cliente:** cada tienda en CapRover mantiene su propia app, su propia BD (`DB_DATABASE`) y su propio volumen (`storage/app`). Las fotos adjuntas (`Attachment`), borradores, proveedores y la tabla de aprendizaje `supplier_product_aliases` viven **únicamente dentro de la instancia de ese cliente**.
+- **Red privada cerrada + autenticación interna:** `geme-ocr` no tiene dominio público ni acceso desde Internet; solo atiende en la red interna de Docker (`http://srv-captain--geme-ocr:8000`) validando una cabecera `OCR_INTERNAL_TOKEN` (y opcionalmente `X-Tenant-Id` solo para métricas de conteo sin contenido).
+- **Cero convivencia en RAM (`concurrency = 1`):** al procesar una foto por turno y liberar memoria antes de tomar la siguiente, nunca coexisten facturas de dos clientes simultáneamente en RAM.
+- **Escalado a contenedor dedicado (*on-premise* / corporativo):** para fábricas o clientes que exijan infraestructura dedicada, el mismo contenedor `geme-ocr` se despliega en su propio servidor y `AiUrlGuard` ya contempla `AI_ALLOW_PRIVATE_URLS=true` para el modo `own`.
 
 ---
 
@@ -139,27 +151,27 @@ En panaderías, bodegas y ferreterías, las facturas suelen llegar en **picos ho
 
 | Arquitectura en el mismo VPS | RAM en reposo | RAM en pico (1 factura) | Uso de CPU | Tiempo / factura | Riesgo sobre el TPV / MySQL |
 |---|---|---|---|---|---|
+| **`RapidOCR (ONNX)` + Parser geométrico/matemático *(sin LLM)*** | **~80–150 MB** | **~350–500 MB** | **1 vCPU** *(tope duro)* | **2–5 s** | **Prácticamente cero** *(techo Docker de 1 GB RAM; recomendado para VPS de 8 GB)*. |
 | **VLM 7B local en CPU** (`Qwen2.5-VL-7B`) | 5–6 GB | 7–10 GB | 100 % todos los cores | 45–120 s | **Alto** (riesgo de OOM-killer en VPS de 8 GB). **No recomendado** junto al TPV. |
-| **Pipeline local CPU** (`PaddleOCR` + LLM 3B) | ~0,8 GB *(con descarga en inactividad)* | 3,5–4,5 GB | 100 % de los cores asignados | 12–30 s | **Controlable** en VPS ≥ 8 GB / 4 vCPU aplicando límites de contenedor y cola secuencial. |
-| **Solo OCR local** (`PaddleOCR` / `RapidOCR`) | ~300–500 MB | 1–1,5 GB | 1–2 vCPU | 2–5 s | **Bajo**, pero insuficiente sin LLM para formatos muy variables. |
+| **Pipeline local CPU** (`RapidOCR` + LLM 3B) | ~0,8 GB *(con descarga en inactividad)* | 3,5–4,5 GB | 100 % de los cores asignados | 12–30 s | **Controlable** en VPS ≥ 8 GB / 4 vCPU aplicando límites de contenedor y cola secuencial. |
 | **API Visión UE *Zero Retention*** | **0 MB** | **~30 MB** *(compresión imagen)* | **< 2 %** | 2–4 s | **Nulo.** Soporta decenas de tiendas sin afectar el TPV. |
 
 **Impacto en disco:** Redimensionando las fotos en cliente/servidor a máx. `1600 px` JPEG (~200 KB), 300 facturas al mes representan solo **~60 MB/mes (~720 MB/año)** por tienda.
 
-### 6.2 Reglas obligatorias si se corre IA local en CPU en CapRover
+### 6.2 Reglas obligatorias si se corre OCR / IA local en CPU en CapRover
 
-1. **Tope estricto de CPU y RAM al contenedor de IA:** Reservar al menos el 50 % de los vCPU y de la RAM exclusivamente para CapRover, Nginx, PHP-FPM y MySQL (ej. en VPS de 4 vCPU / 8 GB: limitar el contenedor IA a `2 vCPU`, `OLLAMA_NUM_THREAD=2` y `3,5–4 GB` RAM).
-2. **Cola estrictamente secuencial:** `concurrency = 1` en la cola de Laravel (`queue:work --queue=invoice-ocr`) y `OLLAMA_NUM_PARALLEL=1`. Si 5 tiendas suben fotos a la vez, se procesan en fila india sin multiplicar la RAM.
-3. **Liberación automática de memoria:** `OLLAMA_KEEP_ALIVE=5m` para descargar el modelo de RAM fuera de los picos de entrega.
-4. **Timeout adecuado:** Subir el timeout para el job de extracción (hoy `AI_TIMEOUT` en `config/ai.php` es `25 s`, corto para CPU local; usar `90–120 s` en el job asíncrono).
+1. **Contenedor aislado con techo duro de recursos ("fusible"):** Para `geme-ocr` (`RapidOCR` sin LLM), fijar techo en Docker/CapRover de **`1024 MB` de RAM y `1 vCPU`**. Ante cualquier imagen corrupta o pico anómalo, Docker reinicia solo `geme-ocr` sin tocar jamás GEME ni MySQL. Si en el futuro se agrega LLM local, reservar siempre al menos el 50 % de vCPU/RAM para Nginx, PHP-FPM y MySQL.
+2. **Cola estrictamente secuencial:** `concurrency = 1` en la cola de Laravel (`queue:work --queue=invoice-ocr`) y 1 worker en `geme-ocr` (o `OLLAMA_NUM_PARALLEL=1` si hay LLM). Si 5 tiendas suben fotos a la vez, se procesan en fila india sin multiplicar la RAM.
+3. **Degradación limpia:** Si `geme-ocr` está temporalmente caído o excede el timeout, el formulario de Cuentas por Pagar sigue operando manualmente sin bloquear nunca la operación de la tienda.
+4. **Timeout adecuado:** Para `RapidOCR` bastan `20–30 s`; si se usa LLM en CPU, subir el timeout del job asíncrono a `90–120 s`.
 
 ### 6.3 Guía de dimensionamiento de VPS
 
 | Tamaño de VPS | Recomendación práctica |
 |---|---|
-| **4 GB RAM / 2 vCPU** | **No ejecutar LLM local en este VPS.** Usar API UE *Zero Data Retention* o separar la IA en un segundo VPS económico dedicado. |
-| **8 GB RAM / 4 vCPU** | Viable para **1–10 tiendas** con `PaddleOCR + Qwen2.5-3B` local acotado a 2 vCPU / 3,5 GB RAM y cola de 1 en 1. |
-| **16 GB RAM / 4–8 vCPU** *(o VPS worker separado)* | Cómodo para **15–40 tiendas** 100 % local en CPU, manteniendo el VPS principal de GEME/TPV totalmente aislado y estable. |
+| **4 GB RAM / 2 vCPU** | Viable para **`geme-ocr` (`RapidOCR` sin LLM, techo 768 MB–1 GB)** o API UE *Zero Data Retention*. **No ejecutar LLM local** en este VPS. |
+| **8 GB RAM / 4 vCPU *(entorno actual)*** | **Óptimo para `geme-ocr` (`RapidOCR` sin LLM, techo 1 GB RAM / 1 vCPU)** atendiendo a múltiples panaderías, bodegas y ferreterías sin riesgo para el TPV. |
+| **16 GB RAM / 4–8 vCPU** *(o VPS worker separado)* | Permite añadir respaldo LLM local (`1.5B–3B`) para formatos atípicos o escalar a 20–50+ tiendas manteniendo el VPS principal totalmente aislado. |
 
 ---
 
