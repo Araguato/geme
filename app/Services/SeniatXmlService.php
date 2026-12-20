@@ -9,24 +9,29 @@ use SimpleXMLElement;
 
 class SeniatXmlService
 {
+    /**
+     * Genera el XML del Libro de Compras o Ventas expresado en Bolívares (VES)
+     * a la tasa BCV histórica de cada documento, restando las notas de crédito.
+     */
     public static function generate(string $entryType, string $period): string
     {
         $entries = FiscalLedger::where('entry_type', $entryType)
             ->where('period', $period)
             ->orderBy('document_date')
+            ->orderBy('id')
             ->get();
 
         $companyTaxId = Setting::get('company_tax_id', 'J000000000');
         $companyName = Setting::get('company_name', 'EMPRESA SIN NOMBRE');
         $fiscalRegime = Setting::get('fiscal_regime', 'ORDINARIO');
 
-        $total = $entries->sum('total_amount');
-        $taxable = $entries->sum('taxable_amount');
-        $tax = $entries->sum('tax_amount');
-        $exempt = $entries->sum('exempt_amount');
-        $exonerated = $entries->sum('exonerated_amount');
-        $nonSubject = $entries->sum('non_subject_amount');
-        $withheld = $entries->sum('withholding_amount');
+        $total = round($entries->sum(fn (FiscalLedger $e) => $e->amountInBs('total_amount', true)), 2);
+        $taxable = round($entries->sum(fn (FiscalLedger $e) => $e->amountInBs('taxable_amount', true)), 2);
+        $tax = round($entries->sum(fn (FiscalLedger $e) => $e->amountInBs('tax_amount', true)), 2);
+        $exempt = round($entries->sum(fn (FiscalLedger $e) => $e->amountInBs('exempt_amount', true)), 2);
+        $exonerated = round($entries->sum(fn (FiscalLedger $e) => $e->amountInBs('exonerated_amount', true)), 2);
+        $nonSubject = round($entries->sum(fn (FiscalLedger $e) => $e->amountInBs('non_subject_amount', true)), 2);
+        $withheld = round($entries->sum(fn (FiscalLedger $e) => $e->amountInBs('withholding_amount', true)), 2);
 
         $rootName = $entryType === 'entrada' ? 'LibroCompras' : 'LibroVentas';
 
@@ -36,6 +41,7 @@ class SeniatXmlService
         $xml->addChild('Nombre', static::escape($companyName));
         $xml->addChild('Periodo', $period);
         $xml->addChild('Regimen', static::escape($fiscalRegime));
+        $xml->addChild('Moneda', 'VES');
         $xml->addChild('NumeroOperaciones', (string) $entries->count());
         $xml->addChild('TotalMonto', number_format($total, 2, '.', ''));
         $xml->addChild('TotalBaseImponible', number_format($taxable, 2, '.', ''));
@@ -57,14 +63,16 @@ class SeniatXmlService
             $row->addChild('NumeroDocumento', static::escape($entry->document_number ?? ''));
             $row->addChild('NumeroControl', static::escape($entry->control_number ?? ''));
             $row->addChild('DocumentoAfectado', static::escape($entry->affected_document_number ?? ''));
-            $row->addChild('MontoTotal', number_format($entry->total_amount, 2, '.', ''));
-            $row->addChild('MontoExento', number_format($entry->exempt_amount, 2, '.', ''));
-            $row->addChild('MontoExonerado', number_format($entry->exonerated_amount, 2, '.', ''));
-            $row->addChild('MontoNoSujeto', number_format($entry->non_subject_amount, 2, '.', ''));
-            $row->addChild('BaseImponible', number_format($entry->taxable_amount, 2, '.', ''));
-            $row->addChild('Alicuota', number_format($entry->tax_rate, 2, '.', ''));
-            $row->addChild('MontoIva', number_format($entry->tax_amount, 2, '.', ''));
-            $row->addChild('IvaRetenido', number_format($entry->withholding_amount, 2, '.', ''));
+            $row->addChild('MonedaOrigen', static::escape($entry->currency ?: 'USD'));
+            $row->addChild('TasaCambio', number_format((float) ($entry->exchange_rate ?? 0), 6, '.', ''));
+            $row->addChild('MontoTotal', number_format($entry->amountInBs('total_amount', true), 2, '.', ''));
+            $row->addChild('MontoExento', number_format($entry->amountInBs('exempt_amount', true), 2, '.', ''));
+            $row->addChild('MontoExonerado', number_format($entry->amountInBs('exonerated_amount', true), 2, '.', ''));
+            $row->addChild('MontoNoSujeto', number_format($entry->amountInBs('non_subject_amount', true), 2, '.', ''));
+            $row->addChild('BaseImponible', number_format($entry->amountInBs('taxable_amount', true), 2, '.', ''));
+            $row->addChild('Alicuota', number_format((float) ($entry->tax_rate ?? 0), 2, '.', ''));
+            $row->addChild('MontoIva', number_format($entry->amountInBs('tax_amount', true), 2, '.', ''));
+            $row->addChild('IvaRetenido', number_format($entry->amountInBs('withholding_amount', true), 2, '.', ''));
             $row->addChild('FiscalHash', $entry->fiscal_hash ?? '');
         }
 

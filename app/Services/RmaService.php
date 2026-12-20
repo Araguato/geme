@@ -345,6 +345,7 @@ class RmaService
                 'unit_price' => $item->unit_price,
                 'total' => $amount,
             ]);
+            FiscalIntegrityService::signCreditNote($note);
             FiscalLedgerService::recordLineCreditNote($note, $order, $item, $amount, ['rma_case' => $case->number]);
         }
 

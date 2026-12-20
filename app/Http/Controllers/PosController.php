@@ -13,6 +13,8 @@ use App\Models\SalesLocation;
 use App\Services\ExchangeRateService;
 use App\Services\WarrantyService;
 use App\Services\Fiscal\FiscalEmissionService;
+use App\Services\Fiscal\FiscalPayloadBuilder;
+use App\Services\FiscalIntegrityService;
 use App\Services\FiscalLedgerService;
 use App\Services\InventoryService;
 use Illuminate\Http\Request;
@@ -281,6 +283,7 @@ class PosController extends Controller
                 ->with('success', "Nota de entrega {$order->delivery_note_number} registrada. Queda pendiente de facturar.");
         }
 
+        FiscalIntegrityService::signFinalOrder($order);
         FiscalLedgerService::recordSale($order);
         FiscalEmissionService::enqueue($order); // no hace nada si no hay medio fiscal configurado
 
@@ -289,8 +292,10 @@ class PosController extends Controller
 
     public function ticket(Order $order)
     {
-        $order->load(['items.product', 'items.serials', 'items.rmaCases', 'salesLocation', 'user']);
-        return view('pos.ticket', compact('order'));
+        $order->load(['items.product', 'items.serials', 'items.rmaCases', 'salesLocation', 'user', 'customerParty', 'fiscalDocument']);
+        $fiscalPayload = FiscalPayloadBuilder::build($order);
+
+        return view('pos.ticket', compact('order', 'fiscalPayload'));
     }
 
     /**

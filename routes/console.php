@@ -112,3 +112,7 @@ Schedule::command('bcv:sync')
     ->twiceDaily(8, 17)
     ->timezone('America/Caracas')
     ->withoutOverlapping();
+
+Schedule::command('fiscal:process-pending')
+    ->everyMinute()
+    ->withoutOverlapping();

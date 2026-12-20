@@ -20,6 +20,31 @@ Dieses Dokument hält fest, welche Änderungen (insbesondere an der Datenbank) z
 
 ---
 
+## 2026-12-20 – Correcciones de cumplimiento SENIAT (Libro en Bs., Notas de Crédito, Ticket, Integridad SHA-256, RIF Módulo 11 y Contingencia)
+
+- **Branch/Tag:** `master`
+- **Feature/Beschreibung:**
+  - Libro Electrónico (`fiscal-ledger`), Resumen de impuestos (`/fiscal-ledger/tax-report`) y XML SENIAT (`SeniatXmlService`) expresados en **Bolívares (VES)** a la tasa BCV histórica de cada asiento, **restando las Notas de Crédito (`NOTA_CREDITO`)** y alertando si algún registro en moneda extranjera carece de tasa BCV.
+  - `FiscalLedgerService::recordSale()` preserva la tasa histórica `$order->exchange_rate` y corrige `partner_tax_id` (nunca usa el nombre del cliente como RIF).
+  - Ticket TPV (`pos.ticket`) actualizado con datos fiscales del emisor (razón social, RIF, domicilio fiscal), adquirente (nombre y RIF/cédula), marca `(E)` en ítems exentos, desglose de base imponible e IVA por alícuota y equivalente en Bs.
+  - Firma SHA-256 encadenada activada en `orders` (`signFinalOrder`) y `credit_notes` (`signCreditNote`) + verificadores (`verifyLedgerChain`, `verifyOrdersChain`, `verifyCreditNotesChain`) e indicador de integridad en el Libro Electrónico.
+  - Validación de dígito verificador **Módulo 11 SENIAT** en `RifValidator`.
+  - Relación imprimible / PDF de facturas en contingencia (`/fiscal-documents/contingency-report`).
+  - `fiscal:process-pending` programado cada minuto en `routes/console.php` y corrección en `AppServiceProvider::boot()` que impedía cargar los comandos y el planificador en CLI cuando faltaba `public/storage`.
+- **Neue Migrationen:**
+  - `2026_12_20_100000_add_integrity_hashes_to_orders_and_credit_notes`
+- **Betroffene Tabellen:**
+  - `orders` (neue Spalten: `hash_anterior`, `hash_actual`)
+  - `credit_notes` (neue Spalten: `hash_anterior`, `hash_actual`)
+- **Lokale Schritte:**
+  - `php artisan migrate`
+  - `php artisan test`
+- **Server/CapRover Schritte:**
+  - Deploy + Force Build (la migración y `view:clear`/`route:clear` corren automáticamente al iniciar el contenedor).
+  - Para reintentos automáticos (`fiscal:process-pending`) y sincronización BCV (`bcv:sync`), asegurar ejecución periódica de `php artisan schedule:run` cada minuto en CapRover.
+
+---
+
 ## 2026-12-18 – Captura local OCR/PDF de facturas de proveedores, adjuntos privados y alias aprendidos
 
 - **Branch/Tag:** `master`

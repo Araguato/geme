@@ -73,7 +73,15 @@ class FiscalLedgerService
 
         $documentDate = optional($order->invoiced_at ?? $order->created_at)->toDateString();
         $currency = Arr::get($metadata, 'currency', 'USD');
-        $exchangeRate = Arr::get($metadata, 'exchange_rate', (float) Setting::get('bcv_rate', 0));
+
+        // Preservar siempre la tasa histórica de la orden (evita sobrescribir con la tasa de hoy al reintentar/anular)
+        $exchangeRate = (float) Arr::get($metadata, 'exchange_rate', 0);
+        if ($exchangeRate <= 0) {
+            $exchangeRate = (float) ($order->exchange_rate ?? 0);
+        }
+        if ($exchangeRate <= 0) {
+            $exchangeRate = (float) (ExchangeRateService::getRateForDate($documentDate ?: now()) ?: Setting::get('bcv_rate', 0));
+        }
 
         $customerParty = $order->customerParty;
         $customerName = $customerParty?->name
@@ -83,8 +91,8 @@ class FiscalLedgerService
         $customerTaxId = Arr::get($metadata, 'customer_tax_id');
         if (!$customerTaxId) {
             $customerTaxId = $customerParty?->document_number
-                ?? $order->customer_name
-                ?? 'V000000000';
+                ?: $order->customer_document
+                ?: 'V000000000';
         }
 
         $documentType = $order->document_type ?? 'FACTURA';

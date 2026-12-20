@@ -17,7 +17,8 @@ class FiscalPayloadBuilder
         $order->loadMissing(['items', 'customerParty']);
 
         $party = $order->customerParty;
-        $taxId = RifValidator::parse($party?->document_number);
+        $rawDocument = $party?->document_number ?: $order->customer_document;
+        $taxId = RifValidator::parse($rawDocument);
 
         $lines = [];
         $byRate = [];
@@ -68,8 +69,9 @@ class FiscalPayloadBuilder
             ],
             'buyer' => [
                 'name' => $party?->name ?? $order->customer_name ?: 'CONSUMIDOR FINAL',
-                'tax_id' => $taxId['normalized'] ?? null,
-                'tax_id_valid' => $taxId !== null,
+                'tax_id' => $taxId['normalized'] ?? ($rawDocument ?: null),
+                'tax_id_valid' => $taxId !== null && $taxId['verifier_valid'] !== false,
+                'tax_id_verifier_valid' => $taxId['verifier_valid'] ?? null,
             ],
             'items' => $lines,
             'exempt_amount' => round($exempt, 2),

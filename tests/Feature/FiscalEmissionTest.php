@@ -195,14 +195,15 @@ class FiscalEmissionTest extends TestCase
 
     public function test_payload_con_exentos_alicuotas_rif_y_equivalente_en_bs(): void
     {
-        $party = Party::create(['type' => 'customer', 'name' => 'ACME', 'document_type' => 'RIF', 'document_number' => 'j-12345678-9', 'is_active' => true]);
+        $party = Party::create(['type' => 'customer', 'name' => 'ACME', 'document_type' => 'RIF', 'document_number' => 'j-12345678-4', 'is_active' => true]);
         $order = $this->order(100, 16, $party);
         OrderItem::create(['order_id' => $order->id, 'name' => 'Pan', 'quantity' => 2, 'unit_price' => 5, 'tax_rate' => 0, 'tax_amount' => 0, 'total' => 10]);
 
         $p = FiscalPayloadBuilder::build($order->refresh());
 
-        $this->assertSame('J-12345678-9', $p['buyer']['tax_id']);
+        $this->assertSame('J-12345678-4', $p['buyer']['tax_id']);
         $this->assertTrue($p['buyer']['tax_id_valid']);
+        $this->assertTrue($p['buyer']['tax_id_verifier_valid']);
         $this->assertEquals(10.0, $p['exempt_amount']);
         $this->assertTrue($p['items'][1]['exempt']);
         $this->assertCount(1, $p['tax_by_rate']);
@@ -221,7 +222,10 @@ class FiscalEmissionTest extends TestCase
 
     public function test_formato_de_rif(): void
     {
-        $this->assertTrue(RifValidator::isValid('J-12345678-9'));
+        $this->assertTrue(RifValidator::isValid('J-12345678-4'));
+        $this->assertTrue(RifValidator::isValid('G-20000303-0')); // RIF SENIAT real
+        $this->assertTrue(RifValidator::isValid('J-07013380-5')); // RIF jurídico real
+        $this->assertFalse(RifValidator::isValid('J-12345678-9')); // dígito verificador incorrecto
         $this->assertTrue(RifValidator::isValid('v12345678'));
         $this->assertTrue(RifValidator::isValid('E-81234567'));
         $this->assertFalse(RifValidator::isValid('J-1234'));

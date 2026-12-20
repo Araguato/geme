@@ -34,6 +34,36 @@ class FiscalDocumentController extends Controller
         ]);
     }
 
+    /**
+     * Relación imprimible / exportable a PDF de facturas emitidas en contingencia (talonario)
+     * para remisión al SENIAT o a la imprenta digital autorizada (SNAT/2026/00093).
+     */
+    public function contingencyReport(Request $request)
+    {
+        $scope = $request->query('scope', 'pending');
+
+        $query = FiscalDocument::with(['order.items', 'order.customerParty'])
+            ->where('status', 'contingency')
+            ->orderBy('issued_at')
+            ->orderBy('id');
+
+        if ($scope !== 'all') {
+            $query->whereNull('reported_at');
+        }
+
+        $docs = $query->get();
+
+        return view('fiscal.contingency_report', [
+            'docs' => $docs,
+            'scope' => $scope,
+            'companyName' => Setting::get('company_name', 'EMPRESA SIN NOMBRE'),
+            'companyTaxId' => Setting::get('company_tax_id', ''),
+            'companyAddress' => Setting::get('company_address', ''),
+            'fiscalRegime' => Setting::get('fiscal_regime', 'ORDINARIO'),
+            'generatedAt' => now(),
+        ]);
+    }
+
     public function retry(FiscalDocument $document)
     {
         $doc = FiscalEmissionService::retry($document);

@@ -35,9 +35,14 @@
             (PDF a más tardar al día siguiente){{ $overdue ? ' — ' . $overdue . ' vencida(s)' : '' }}.
             Abre cada copia con «Ver copia», envíala y luego márcala como remitida.
         </div>
-        <form method="POST" action="{{ route('fiscal-documents.report-all') }}" onsubmit="return confirm('¿Marcar todas como remitidas?')">@csrf
-            <button class="btn btn-sm btn-dark">Marcar todas como remitidas</button>
-        </form>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('fiscal-documents.contingency-report', ['scope' => 'pending']) }}" target="_blank" class="btn btn-sm btn-outline-dark">
+                <i class="bi bi-printer"></i> Imprimir / PDF contingencia
+            </a>
+            <form method="POST" action="{{ route('fiscal-documents.report-all') }}" onsubmit="return confirm('¿Marcar todas como remitidas?')">@csrf
+                <button class="btn btn-sm btn-dark">Marcar todas como remitidas</button>
+            </form>
+        </div>
     </div>
 @endif
 

@@ -93,6 +93,8 @@ class OrderVoidService
                         'total' => $item->total,
                     ]);
                 }
+
+                FiscalIntegrityService::signCreditNote($note);
             }
 
             InventoryService::restoreForOrder($order, $user->id);

@@ -18,9 +18,40 @@
                     <div class="px-3 pt-3 d-print-none">@include('rma._flash')</div>
                 @endif
                 <div class="card-body text-center" id="ticket">
-                    <h5>{{ $order->salesLocation?->name ?? 'Punto de venta' }}</h5>
-                    <p class="mb-1 small text-muted">{{ $order->salesLocation?->address ?? '' }}</p>
-                    <p class="mb-1 small text-muted">Tel: {{ $order->salesLocation?->phone ?? '' }}</p>
+                    @php
+                        $issuer = $fiscalPayload['issuer'] ?? [
+                            'name' => \App\Models\Setting::get('company_name'),
+                            'tax_id' => \App\Models\Setting::get('company_tax_id'),
+                            'address' => \App\Models\Setting::get('company_address'),
+                        ];
+                        $buyer = $fiscalPayload['buyer'] ?? [
+                            'name' => $order->customerParty?->name ?? $order->customer_name ?: 'CONSUMIDOR FINAL',
+                            'tax_id' => $order->customerParty?->document_number ?: $order->customer_document,
+                        ];
+                        $fdoc = $order->fiscalDocument;
+                    @endphp
+                    @if(!empty($issuer['name']))
+                        <h5 class="mb-0">{{ $issuer['name'] }}</h5>
+                        @if(!empty($issuer['tax_id']))
+                            <div class="small fw-semibold">RIF: {{ $issuer['tax_id'] }}</div>
+                        @endif
+                        @if(!empty($issuer['address']))
+                            <div class="small text-muted">{{ $issuer['address'] }}</div>
+                        @endif
+                    @endif
+                    @if($order->salesLocation)
+                        <div class="small {{ !empty($issuer['name']) ? 'text-muted mt-1' : 'fw-semibold fs-5' }}">
+                            {{ $order->salesLocation->name }}
+                        </div>
+                        @if($order->salesLocation->address && $order->salesLocation->address !== ($issuer['address'] ?? null))
+                            <p class="mb-0 small text-muted">{{ $order->salesLocation->address }}</p>
+                        @endif
+                        @if($order->salesLocation->phone)
+                            <p class="mb-1 small text-muted">Tel: {{ $order->salesLocation->phone }}</p>
+                        @endif
+                    @elseif(empty($issuer['name']))
+                        <h5>Punto de venta</h5>
+                    @endif
                     <hr>
                     @if($order->status === 'cancelled')
                         <div class="alert alert-danger py-2 mb-2">
@@ -43,12 +74,29 @@
                     @elseif($isPreFiscalMode)
                         <div class="fw-bold text-uppercase">COMPROBANTE INTERNO · SIN VALIDEZ FISCAL</div>
                         <div class="small text-muted">Comercio operando en modo Pre-fiscal</div>
+                    @elseif($fdoc && $fdoc->invoice_number)
+                        @if($fdoc->environment === 'test')
+                            <div class="fw-bold text-danger">DOCUMENTO DE PRUEBA · SIN VALIDEZ FISCAL</div>
+                        @else
+                            <div class="fw-bold text-uppercase">FACTURA</div>
+                        @endif
+                        <div class="small">Factura N° <strong>{{ $fdoc->invoice_number }}</strong></div>
+                        <div class="small">N° de control <strong>{{ $fdoc->control_number }}</strong></div>
+                        @if($order->delivery_note_number)
+                            <div class="small text-muted">Facturada el {{ $order->invoiced_at?->format('d/m/Y H:i') }} (antes nota de entrega {{ $order->delivery_note_number }})</div>
+                        @endif
                     @elseif($order->delivery_note_number)
                         <div class="small text-muted">Facturada el {{ $order->invoiced_at?->format('d/m/Y H:i') }} (antes nota de entrega {{ $order->delivery_note_number }})</div>
                     @endif
                     <p class="mb-1"><strong>{{ $order->order_number }}</strong></p>
-                    <p class="mb-1 small text-muted">{{ $order->created_at->format('d/m/Y H:i') }}</p>
+                    <p class="mb-1 small text-muted">Fecha y hora: {{ ($order->invoiced_at ?? $order->created_at)->format('d/m/Y H:i') }}</p>
                     <p class="mb-1 small text-muted">Cajero: {{ $order->user?->name ?? 'N/A' }}</p>
+                    <div class="text-start small border-top pt-2 mt-2">
+                        <div><strong>Adquirente:</strong> {{ $buyer['name'] }}</div>
+                        @if(!empty($buyer['tax_id']))
+                            <div><strong>RIF / C.I.:</strong> {{ $buyer['tax_id'] }}</div>
+                        @endif
+                    </div>
                     <hr>
                     <table class="table table-sm text-start">
                         <thead>
@@ -62,9 +110,10 @@
                         <tbody>
                             @php($canWarranty = $order->status === 'completed' && auth()->user()?->hasAnyRole(['admin', 'supervisor', 'cajero', 'vendedor', 'almacenista']))
                             @foreach($order->items as $item)
+                                @php($isExemptItem = (float) $item->tax_rate <= 0 || (float) $item->tax_amount <= 0)
                                 <tr>
                                     <td>
-                                        {{ $item->name }}
+                                        {{ $item->name }} @if($isExemptItem)<span class="fw-semibold">(E)</span>@endif
                                         @if($item->warranty_until)
                                             <div class="small text-muted">Garantía hasta {{ $item->warranty_until->format('d/m/Y') }}</div>
                                         @endif
@@ -95,26 +144,41 @@
                             @endforeach
                         </tbody>
                     </table>
-                    <div class="d-flex justify-content-between fw-bold fs-5 border-top pt-2">
+                    <div class="border-top pt-2 small">
+                        @if(($fiscalPayload['exempt_amount'] ?? 0) > 0)
+                            <div class="d-flex justify-content-between text-muted">
+                                <span>Exento (E)</span>
+                                <span>$ {{ number_format($fiscalPayload['exempt_amount'], 2) }}</span>
+                            </div>
+                        @endif
+                        @foreach(($fiscalPayload['tax_by_rate'] ?? []) as $rateRow)
+                            <div class="d-flex justify-content-between text-muted">
+                                <span>Base imponible ({{ number_format($rateRow['rate'], 2) }}%)</span>
+                                <span>$ {{ number_format($rateRow['base'], 2) }}</span>
+                            </div>
+                            <div class="d-flex justify-content-between text-muted">
+                                <span>IVA ({{ number_format($rateRow['rate'], 2) }}%)</span>
+                                <span>$ {{ number_format($rateRow['tax'], 2) }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="d-flex justify-content-between fw-bold fs-5 border-top pt-2 mt-1">
                         <span>Total</span>
                         <span>$ {{ number_format($order->total, 2) }}</span>
                     </div>
                     @if($order->exchange_rate)
                         <div class="d-flex justify-content-between small text-muted pt-1">
-                            <span>Equivalente en Bs (tasa {{ number_format($order->exchange_rate, 4, ',', '.') }})</span>
+                            <span>Equivalente en Bs (tasa BCV {{ number_format($order->exchange_rate, 4, ',', '.') }})</span>
                             <span>Bs {{ number_format($order->total * $order->exchange_rate, 2, ',', '.') }}</span>
                         </div>
+                        @if(($fiscalPayload['tax_total'] ?? 0) > 0)
+                            <div class="d-flex justify-content-between small text-muted">
+                                <span>IVA en Bs</span>
+                                <span>Bs {{ number_format($fiscalPayload['tax_total'] * $order->exchange_rate, 2, ',', '.') }}</span>
+                            </div>
+                        @endif
                     @endif
-                    @php($fdoc = $order->fiscalDocument)
-                    @if($fdoc && $fdoc->invoice_number)
-                        <div class="border-top mt-2 pt-2 small">
-                            @if($fdoc->environment === 'test')
-                                <div class="fw-bold text-danger">DOCUMENTO DE PRUEBA · SIN VALIDEZ FISCAL</div>
-                            @endif
-                            <div>Factura N° <strong>{{ $fdoc->invoice_number }}</strong></div>
-                            <div>N° de control <strong>{{ $fdoc->control_number }}</strong></div>
-                        </div>
-                    @elseif($fdoc)
+                    @if($fdoc && !$fdoc->invoice_number)
                         <div class="border-top mt-2 pt-2 small text-muted">Factura fiscal pendiente de emisión.</div>
                     @endif
                 </div>

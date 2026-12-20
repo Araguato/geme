@@ -523,6 +523,7 @@ class PreorderService
 
         if (!$order->is_delivery_note) {
             $order = $order->fresh();
+            FiscalIntegrityService::signFinalOrder($order);
             FiscalLedgerService::recordSale($order);
             FiscalEmissionService::enqueue($order);
         }

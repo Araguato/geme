@@ -56,6 +56,12 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
+        // En consola/CLI no invocar Artisan::call() durante boot(), porque resuelve ConsoleKernel
+        // antes de que ApplicationBuilder registre routes/console.php y los comandos programados.
+        if ($this->app->runningInConsole()) {
+            return;
+        }
+
         $publicStoragePath = public_path('storage');
         $expectedTarget = storage_path('app/public');
 

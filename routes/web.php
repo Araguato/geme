@@ -293,6 +293,7 @@ Route::middleware(['auth', $finance])->group(function () {
 
     // Documentos fiscales por medio autorizado (SNAT/2026/00093)
     Route::get('fiscal-documents', [FiscalDocumentController::class, 'index'])->name('fiscal-documents.index');
+    Route::get('fiscal-documents/contingency-report', [FiscalDocumentController::class, 'contingencyReport'])->name('fiscal-documents.contingency-report');
     Route::post('fiscal-documents/process', [FiscalDocumentController::class, 'processPending'])->name('fiscal-documents.process');
     Route::post('fiscal-documents/{document}/retry', [FiscalDocumentController::class, 'retry'])->name('fiscal-documents.retry');
     Route::post('fiscal-documents/{document}/report', [FiscalDocumentController::class, 'report'])->name('fiscal-documents.report');

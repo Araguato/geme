@@ -17,9 +17,24 @@
     </div>
 @endif
 
-<div class="alert alert-info">
-    <strong>Contribuyente:</strong> {{ $companyName }}@if($companyTaxId) (RIF {{ $companyTaxId }})@endif — Período {{ $period }}
+<div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+        <strong>Contribuyente:</strong> {{ $companyName }}@if($companyTaxId) (RIF {{ $companyTaxId }})@endif — Período {{ $period }} · <strong>Moneda legal: Bolívares (Bs.)</strong>
+    </div>
+    <div>
+        @if(($integrity['valid'] ?? true))
+            <span class="badge bg-success"><i class="bi bi-shield-check"></i> Cadena SHA-256 íntegra ({{ $integrity['checked'] ?? 0 }} registros)</span>
+        @else
+            <span class="badge bg-danger"><i class="bi bi-shield-exclamation"></i> Integridad rota en asiento #{{ $integrity['broken_id'] }}</span>
+        @endif
+    </div>
 </div>
+
+@if(($missingRateCount ?? 0) > 0)
+    <div class="alert alert-warning">
+        <strong>Atención:</strong> {{ $missingRateCount }} registro(s) en moneda extranjera no tienen tasa BCV guardada y aparecen con 0,00 Bs. Revisa la sincronización BCV para ese período.
+    </div>
+@endif
 
 <form method="GET" action="{{ route('fiscal-ledger.index') }}" class="row g-2 align-items-end mb-3">
     <input type="hidden" name="entry_type" value="{{ $entryType }}">
@@ -60,47 +75,59 @@
                 <th>Control</th>
                 <th>RIF</th>
                 <th>Nombre</th>
-                <th class="text-end">Total</th>
-                <th class="text-end">Exento</th>
-                <th class="text-end">Base</th>
+                <th class="text-end">Origen / Tasa</th>
+                <th class="text-end">Total Bs</th>
+                <th class="text-end">Exento Bs</th>
+                <th class="text-end">Base Bs</th>
                 <th class="text-end">%</th>
-                <th class="text-end">IVA</th>
-                <th class="text-end">Ret.</th>
+                <th class="text-end">IVA Bs</th>
+                <th class="text-end">Ret. Bs</th>
                 <th>Hash</th>
             </tr>
         </thead>
         <tbody>
             @forelse($entries as $entry)
-                <tr>
+                <tr class="{{ $entry->isCreditNote() ? 'table-danger' : '' }}">
                     <td>{{ $entry->document_date?->format('d/m/Y') }}</td>
-                    <td>{{ $entry->document_type }}</td>
+                    <td>
+                        {{ $entry->document_type }}
+                        @if($entry->affected_document_number)
+                            <div class="small text-muted">Ref: {{ $entry->affected_document_number }}</div>
+                        @endif
+                    </td>
                     <td>{{ $entry->document_number }}</td>
                     <td>{{ $entry->control_number }}</td>
                     <td>{{ $entry->partner_tax_id }}</td>
                     <td>{{ Str::limit($entry->partner_name, 30) }}</td>
-                    <td class="text-end">{{ number_format($entry->total_amount, 2) }}</td>
-                    <td class="text-end">{{ number_format($entry->exempt_amount, 2) }}</td>
-                    <td class="text-end">{{ number_format($entry->taxable_amount, 2) }}</td>
-                    <td class="text-end">{{ number_format($entry->tax_rate, 2) }}</td>
-                    <td class="text-end">{{ number_format($entry->tax_amount, 2) }}</td>
-                    <td class="text-end">{{ number_format($entry->withholding_amount, 2) }}</td>
+                    <td class="text-end small text-muted">
+                        {{ $entry->currency ?: 'USD' }} {{ number_format($entry->signedAmount('total_amount'), 2) }}
+                        @if(!$entry->isBolivares())
+                            <div>{{ $entry->exchange_rate ? number_format($entry->exchange_rate, 4, ',', '.') : 'Sin tasa' }}</div>
+                        @endif
+                    </td>
+                    <td class="text-end">{{ number_format($entry->amountInBs('total_amount', true), 2, ',', '.') }}</td>
+                    <td class="text-end">{{ number_format($entry->amountInBs('exempt_amount', true), 2, ',', '.') }}</td>
+                    <td class="text-end">{{ number_format($entry->amountInBs('taxable_amount', true), 2, ',', '.') }}</td>
+                    <td class="text-end">{{ number_format((float) $entry->tax_rate, 2) }}</td>
+                    <td class="text-end">{{ number_format($entry->amountInBs('tax_amount', true), 2, ',', '.') }}</td>
+                    <td class="text-end">{{ number_format($entry->amountInBs('withholding_amount', true), 2, ',', '.') }}</td>
                     <td><code class="small">{{ Str::limit($entry->fiscal_hash, 12) }}</code></td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="13" class="text-center text-muted">No hay registros para este período.</td>
+                    <td colspan="14" class="text-center text-muted">No hay registros para este período.</td>
                 </tr>
             @endforelse
         </tbody>
         <tfoot class="table-group-divider">
             <tr>
-                <th colspan="6">Totales</th>
-                <th class="text-end">{{ number_format($entries->sum('total_amount'), 2) }}</th>
-                <th class="text-end">{{ number_format($entries->sum('exempt_amount'), 2) }}</th>
-                <th class="text-end">{{ number_format($entries->sum('taxable_amount'), 2) }}</th>
+                <th colspan="7">Totales netos del período (Bs.)</th>
+                <th class="text-end">{{ number_format($totalsBs['total'] ?? 0, 2, ',', '.') }}</th>
+                <th class="text-end">{{ number_format($totalsBs['exempt'] ?? 0, 2, ',', '.') }}</th>
+                <th class="text-end">{{ number_format($totalsBs['taxable'] ?? 0, 2, ',', '.') }}</th>
                 <th></th>
-                <th class="text-end">{{ number_format($entries->sum('tax_amount'), 2) }}</th>
-                <th class="text-end">{{ number_format($entries->sum('withholding_amount'), 2) }}</th>
+                <th class="text-end">{{ number_format($totalsBs['tax'] ?? 0, 2, ',', '.') }}</th>
+                <th class="text-end">{{ number_format($totalsBs['withholding'] ?? 0, 2, ',', '.') }}</th>
                 <th></th>
             </tr>
         </tfoot>

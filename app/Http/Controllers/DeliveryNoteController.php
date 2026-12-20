@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Order;
 use App\Services\ExchangeRateService;
 use App\Services\Fiscal\FiscalEmissionService;
+use App\Services\FiscalIntegrityService;
 use App\Services\FiscalLedgerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -79,6 +80,7 @@ class DeliveryNoteController extends Controller
             return back()->with('error', $error);
         }
 
+        FiscalIntegrityService::signFinalOrder($invoiced);
         FiscalLedgerService::recordSale($invoiced);
         FiscalEmissionService::enqueue($invoiced); // no hace nada si no hay medio fiscal configurado
 
