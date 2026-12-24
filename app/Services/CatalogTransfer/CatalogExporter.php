@@ -21,8 +21,12 @@ class CatalogExporter
         'imagenes', 'existencias',
     ];
 
-    /** Crea el ZIP en un archivo temporal y devuelve su ruta. */
-    public function build(bool $withImages = true): string
+    /**
+     * Crea el ZIP en un archivo temporal y devuelve su ruta.
+     *
+     * @param  array<int, int>|null  $categoryIds  null = todas las categorías; array = filtrar a esas categorías
+     */
+    public function build(bool $withImages = true, ?array $categoryIds = null, bool $includeUncategorized = false): string
     {
         if (! class_exists(ZipArchive::class)) {
             throw new RuntimeException('El servidor no tiene la extensión ZIP de PHP instalada.');
@@ -38,8 +42,13 @@ class CatalogExporter
         $imageCount = 0;
 
         // Categorías
+        $catQuery = Category::orderBy('name');
+        if ($categoryIds !== null) {
+            $catQuery->whereIn('id', $categoryIds);
+        }
+
         $catRows = [];
-        foreach (Category::orderBy('name')->get() as $c) {
+        foreach ($catQuery->get() as $c) {
             $img = '';
             if ($withImages && $c->image_path && $disk->exists($c->image_path)) {
                 $img = 'imagenes/categorias/' . $this->slug($c->name) . '_' . basename($c->image_path);
@@ -51,14 +60,68 @@ class CatalogExporter
         $zip->addFromString('categorias.csv', Csv::write(self::CATEGORY_HEADER, $catRows));
 
         // Productos
-        $prodRows = [];
-        $parents = Product::whereNotNull('parent_product_id')->pluck('parent_product_id')->unique();
-        $skuById = Product::whereIn('id', $parents)->pluck('sku', 'id');
+        $prodRows = $this->collectProductRows($categoryIds, $includeUncategorized, $zip, $withImages, $imageCount);
+        $zip->addFromString('productos.csv', Csv::write(self::PRODUCT_HEADER, $prodRows));
 
-        Product::with(['category', 'images', 'barcodes', 'stockUnit', 'baseUnit'])->orderBy('id')->chunk(200, function ($chunk) use (&$prodRows, $zip, $disk, $withImages, &$imageCount, $skuById) {
+        $zip->addFromString('LEEME.txt', $this->readme(count($catRows), count($prodRows), $imageCount));
+        $zip->close();
+
+        return $path;
+    }
+
+    /**
+     * Genera directamente el contenido CSV (UTF-8 con BOM, separador ;) de productos sin comprimir.
+     *
+     * @param  array<int, int>|null  $categoryIds  null = todas las categorías; array = filtrar a esas categorías
+     */
+    public function buildProductsCsv(?array $categoryIds = null, bool $includeUncategorized = false): string
+    {
+        $imageCount = 0;
+        $prodRows = $this->collectProductRows($categoryIds, $includeUncategorized, null, false, $imageCount);
+
+        return Csv::write(self::PRODUCT_HEADER, $prodRows);
+    }
+
+    /**
+     * @param  array<int, int>|null  $categoryIds
+     * @return array<int, array<int, mixed>>
+     */
+    private function collectProductRows(
+        ?array $categoryIds,
+        bool $includeUncategorized,
+        ?ZipArchive $zip,
+        bool $withImages,
+        int &$imageCount
+    ): array {
+        $disk = $withImages && $zip ? Storage::disk('public') : null;
+        $prodRows = [];
+
+        $query = Product::with(['category', 'images', 'barcodes', 'stockUnit', 'baseUnit'])->orderBy('id');
+
+        if ($categoryIds !== null) {
+            $query->where(function ($q) use ($categoryIds, $includeUncategorized) {
+                if (! empty($categoryIds)) {
+                    $q->whereIn('category_id', $categoryIds);
+                }
+                if ($includeUncategorized) {
+                    if (! empty($categoryIds)) {
+                        $q->orWhereNull('category_id');
+                    } else {
+                        $q->whereNull('category_id');
+                    }
+                } elseif (empty($categoryIds)) {
+                    $q->whereRaw('1 = 0');
+                }
+            });
+        }
+
+        $parents = (clone $query)->whereNotNull('parent_product_id')->pluck('parent_product_id')->unique();
+        $skuById = $parents->isEmpty() ? collect() : Product::whereIn('id', $parents)->pluck('sku', 'id');
+
+        $query->chunk(200, function ($chunk) use (&$prodRows, $zip, $disk, $withImages, &$imageCount, $skuById) {
             foreach ($chunk as $p) {
                 $imgs = [];
-                if ($withImages) {
+                if ($withImages && $zip && $disk) {
                     foreach ($p->images as $n => $im) {
                         if ($im->path && $disk->exists($im->path)) {
                             $name = 'imagenes/productos/' . $p->id . '/' . ($n + 1) . '_' . basename($im->path);
@@ -83,12 +146,8 @@ class CatalogExporter
                 ];
             }
         });
-        $zip->addFromString('productos.csv', Csv::write(self::PRODUCT_HEADER, $prodRows));
 
-        $zip->addFromString('LEEME.txt', $this->readme(count($catRows), count($prodRows), $imageCount));
-        $zip->close();
-
-        return $path;
+        return $prodRows;
     }
 
     public function counts(): array

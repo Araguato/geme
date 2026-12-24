@@ -20,6 +20,24 @@ Dieses Dokument hält fest, welche Änderungen (insbesondere an der Datenbank) z
 
 ---
 
+## 2026-12-24 – Exportación de catálogo multicategoría, grupos por prefijo y descarga directa en CSV
+
+- **Branch/Tag:** `master`
+- **Feature/Beschreibung:**
+  - `CatalogExporter` ahora permite filtrar la exportación por múltiples categorías (`category_ids[]`) incluyendo únicamente las categorías, productos e imágenes seleccionadas, además de generar `productos.csv` sin comprimir (`buildProductsCsv`).
+  - `CatalogTransferController` y `resources/views/catalog/transfer.blade.php` añaden selector de alcance (*Todas las categorías* vs *Seleccionar categorías específicas*), buscador de categorías, selección rápida por grupos detectados por prefijo (ej. `Tecno · ...`), contador en vivo y selector de formato `.zip` (con/sin imágenes) o `.csv` sin comprimir.
+  - El botón *Exportar* en `resources/views/products/index.blade.php` ahora redirige a `/catalog/transfer#exportar` conservando la categoría filtrada.
+- **Neue Migrationen:**
+  - Keine (sin migraciones de base de datos)
+- **Betroffene Tabellen:**
+  - Keine
+- **Lokale Schritte:**
+  - `php artisan test tests/Feature/CatalogTransferTest.php tests/Feature/PublicCatalogAndMetaFeedTest.php` (16 passed, 141 assertions)
+- **Server/CapRover Schritte:**
+  - Deploy + Force Build desde `master` (no requiere migraciones; `view:clear`/`route:clear` corren automáticamente al iniciar el contenedor).
+
+---
+
 ## 2026-12-20 – Correcciones de cumplimiento SENIAT (Libro en Bs., Notas de Crédito, Ticket, Integridad SHA-256, RIF Módulo 11 y Contingencia)
 
 - **Branch/Tag:** `master`

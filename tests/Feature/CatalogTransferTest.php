@@ -161,4 +161,128 @@ class CatalogTransferTest extends TestCase
         $this->assertSame(1, $q->images()->count());
         $this->assertTrue(AuditLog::where('action', 'catalog.import')->exists());
     }
+
+    public function test_export_can_filter_multiple_categories_in_zip(): void
+    {
+        Storage::fake('public');
+        $admin = $this->user('admin');
+        $audio = Category::create(['name' => 'Tecno · Audio', 'is_active' => true]);
+        $cables = Category::create(['name' => 'Tecno · Cables', 'is_active' => true]);
+        $gaming = Category::create(['name' => 'Tecno · Gaming', 'is_active' => true]);
+
+        $pAudio = Product::create(['name' => 'Audífono BT', 'sku' => 'T1', 'category_id' => $audio->id, 'price' => 15, 'is_active' => true]);
+        $pCable = Product::create(['name' => 'Cable USB-C', 'sku' => 'T2', 'category_id' => $cables->id, 'price' => 3, 'is_active' => true]);
+        $pGame = Product::create(['name' => 'Control Pro', 'sku' => 'T3', 'category_id' => $gaming->id, 'price' => 25, 'is_active' => true]);
+
+        Storage::disk('public')->put('products/audio.png', base64_decode(self::PNG));
+        Storage::disk('public')->put('products/cable.png', base64_decode(self::PNG));
+        ProductImage::create(['product_id' => $pAudio->id, 'path' => 'products/audio.png', 'original_name' => 'audio.png', 'is_main' => true, 'sort_order' => 1]);
+        ProductImage::create(['product_id' => $pCable->id, 'path' => 'products/cable.png', 'original_name' => 'cable.png', 'is_main' => true, 'sort_order' => 1]);
+
+        $res = $this->actingAs($admin)->get('/catalog/export?' . http_build_query([
+            'scope' => 'selected',
+            'format' => 'zip',
+            'images' => 1,
+            'category_ids' => [$audio->id, $gaming->id],
+        ]));
+        $res->assertOk();
+
+        $file = $res->baseResponse->getFile()->getPathname();
+        $z = new ZipArchive();
+        $z->open($file);
+        $catsCsv = $z->getFromName('categorias.csv');
+        $prodsCsv = $z->getFromName('productos.csv');
+
+        $this->assertStringContainsString('Tecno · Audio', $catsCsv);
+        $this->assertStringContainsString('Tecno · Gaming', $catsCsv);
+        $this->assertStringNotContainsString('Tecno · Cables', $catsCsv);
+
+        $this->assertStringContainsString('Audífono BT', $prodsCsv);
+        $this->assertStringContainsString('Control Pro', $prodsCsv);
+        $this->assertStringNotContainsString('Cable USB-C', $prodsCsv);
+
+        $this->assertNotFalse($z->locateName('imagenes/productos/' . $pAudio->id . '/1_audio.png'));
+        $this->assertFalse($z->locateName('imagenes/productos/' . $pCable->id . '/1_cable.png'));
+        $z->close();
+    }
+
+    public function test_export_plain_csv_without_zip_with_category_filter(): void
+    {
+        $admin = $this->user('admin');
+        $audio = Category::create(['name' => 'Tecno · Audio', 'is_active' => true]);
+        $cables = Category::create(['name' => 'Tecno · Cables', 'is_active' => true]);
+
+        Product::create(['name' => 'Parlante Mini', 'sku' => 'P1', 'category_id' => $audio->id, 'price' => 19.5, 'is_active' => true]);
+        Product::create(['name' => 'Cable Aux', 'sku' => 'P2', 'category_id' => $cables->id, 'price' => 2.0, 'is_active' => true]);
+
+        $res = $this->actingAs($admin)->get('/catalog/export?' . http_build_query([
+            'scope' => 'selected',
+            'format' => 'csv',
+            'category_ids' => [$audio->id],
+        ]));
+
+        $res->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $res->headers->get('Content-Type'));
+        $this->assertStringContainsString('.csv', (string) $res->headers->get('Content-Disposition'));
+
+        $body = $res->getContent();
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $body);
+        $this->assertStringContainsString('Parlante Mini', $body);
+        $this->assertStringNotContainsString('Cable Aux', $body);
+    }
+
+    public function test_export_selected_scope_without_categories_returns_error(): void
+    {
+        $admin = $this->user('admin');
+
+        $this->actingAs($admin)
+            ->from('/catalog/transfer')
+            ->get('/catalog/export?scope=selected&format=csv')
+            ->assertRedirect('/catalog/transfer')
+            ->assertSessionHas('error');
+    }
+
+    public function test_export_plain_csv_can_be_reimported_directly(): void
+    {
+        $admin = $this->user('admin');
+        $audio = Category::create(['name' => 'Tecno · Audio', 'is_active' => true]);
+        $cables = Category::create(['name' => 'Tecno · Cables', 'is_active' => true]);
+        Product::create(['name' => 'Parlante BT', 'sku' => 'BT1', 'category_id' => $audio->id, 'price' => 24.5, 'is_active' => true]);
+        Product::create(['name' => 'Cable HDMI', 'sku' => 'CB1', 'category_id' => $cables->id, 'price' => 4.0, 'is_active' => true]);
+
+        $res = $this->actingAs($admin)->get('/catalog/export?' . http_build_query([
+            'scope' => 'selected',
+            'format' => 'csv',
+            'category_ids' => [$audio->id],
+        ]));
+        $res->assertOk();
+        $csvContent = $res->getContent();
+
+        Product::query()->delete();
+        Category::query()->delete();
+
+        $tmp = tempnam(sys_get_temp_dir(), 'csv') . '.csv';
+        file_put_contents($tmp, $csvContent);
+
+        $this->actingAs($admin)
+            ->post('/catalog/import', ['file' => new UploadedFile($tmp, 'productos.csv', 'text/csv', null, true)])
+            ->assertRedirect('/catalog/transfer')
+            ->assertSessionHas('catalog_report', fn ($r) => $r['productos_creados'] === 1 && empty($r['errores']));
+
+        $this->assertNotNull(Product::where('sku', 'BT1')->first());
+        $this->assertNull(Product::where('sku', 'CB1')->first());
+    }
+
+    public function test_transfer_page_detects_category_groups_and_preselects_category(): void
+    {
+        $admin = $this->user('admin');
+        $c1 = Category::create(['name' => 'Tecno · Audio', 'is_active' => true]);
+        Category::create(['name' => 'Tecno · Gaming', 'is_active' => true]);
+        Category::create(['name' => 'Bebidas', 'is_active' => true]);
+
+        $res = $this->actingAs($admin)->get('/catalog/transfer?category_id=' . $c1->id);
+        $res->assertOk();
+        $res->assertSee('+ Tecno (2)');
+        $res->assertSee('value="' . $c1->id . '"', false);
+    }
 }
