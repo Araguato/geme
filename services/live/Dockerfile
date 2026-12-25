@@ -2,7 +2,7 @@ FROM bluenviron/mediamtx:1 AS mtx
 
 FROM nginx:1.27-alpine
 
-RUN apk add --no-cache ca-certificates tzdata
+RUN apk add --no-cache ca-certificates tzdata openssl
 
 COPY --from=mtx /mediamtx /usr/local/bin/mediamtx
 COPY nginx.conf /etc/nginx/conf.d/default.conf

@@ -17,7 +17,7 @@ esc_yaml() {
 }
 
 USER_ESC=$(esc_yaml "$PUBLISH_USER")
-PASS_ESC=$(esc_yaml "$PUBLISH_PASS")
+PASS_HASH=$(printf '%s' "$PUBLISH_PASS" | openssl dgst -binary -sha256 | openssl base64 -A)
 ORIG_ESC=$(esc_yaml "$ALLOW_ORIGIN")
 
 ADDITIONAL_HOSTS_YAML="[]"
@@ -54,7 +54,7 @@ webrtcAdditionalHosts: ${ADDITIONAL_HOSTS_YAML}
 authMethod: internal
 authInternalUsers:
   - user: '${USER_ESC}'
-    pass: '${PASS_ESC}'
+    pass: 'sha256:${PASS_HASH}'
     ips: []
     permissions:
       - action: publish
