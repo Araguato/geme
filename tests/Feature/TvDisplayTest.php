@@ -191,4 +191,20 @@ class TvDisplayTest extends TestCase
             $this->assertNotSame($themes[$i - 1], $themes[$i], "Tema repetido en posición {$i}");
         }
     }
+
+    public function test_two_product_mode_is_accepted_and_persisted(): void
+    {
+        $admin = $this->makeUser('admin');
+
+        $this->actingAs($admin)->post('/settings/tv', [
+            'enabled' => 1,
+            'mode' => 2,
+            'seconds' => 7,
+            'interlude_every' => 7,
+            'zone' => 'zuata_aragua',
+        ])->assertRedirect('/settings/tv');
+
+        $json = $this->get('/tv/data')->assertOk()->json();
+        $this->assertSame(2, $json['config']['mode']);
+    }
 }

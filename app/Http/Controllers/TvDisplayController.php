@@ -70,7 +70,7 @@ class TvDisplayController extends Controller
             'footer_cta' => ['nullable', 'string', 'max:250'],
             'category_ids' => ['nullable', 'array'],
             'category_ids.*' => ['integer', 'min:1'],
-            'mode' => ['required', 'in:1,3'],
+            'mode' => ['required', 'in:1,2,3'],
             'seconds' => ['required', 'integer', 'min:4', 'max:30'],
             'show_prices' => ['nullable', 'boolean'],
             'show_bs' => ['nullable', 'boolean'],

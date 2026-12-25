@@ -424,6 +424,79 @@
   .live-side-body { padding: 1.4vh 1.2vw 1.6vh; }
   .live-side-title { font-size: 17px; font-size: 2vh; font-weight: 800; line-height: 1.22; color: #fff; margin: 6px 0 8px; }
   .live-side-price { font-size: 24px; font-size: 3.1vh; font-weight: 900; color: #22d3ee; line-height: 1.05; margin-bottom: 6px; }
+
+  /* Responsive para celulares y pantallas pequeñas (vertical y horizontal) */
+  @media (max-width: 820px), (orientation: portrait) and (max-width: 1024px) {
+    .topbar { padding: 8px 12px; -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+    .brand-logo { width: 32px; height: 32px; margin-right: 8px; }
+    .brand-title { font-size: 14px; max-width: 52vw; }
+    .brand-sub { font-size: 10px; }
+    .top-center { -webkit-order: 3; order: 3; width: 100%; -webkit-flex: 0 0 100%; flex: 0 0 100%; padding: 6px 0 0; }
+    .cat-pill { font-size: 13px; padding: 4px 12px; max-width: 92vw; }
+    .info-chip { font-size: 11px; padding: 3px 8px; margin-left: 4px; }
+    .info-chip.weather { display: none !important; }
+    .slide-counter { font-size: 11px; min-width: 40px; margin-left: 6px; }
+    .stage { padding: 10px 10px 12px; }
+    .bottombar { padding: 7px 12px 10px; font-size: 11px; }
+    .bottom-cta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 58vw; }
+
+    .cover-slide { padding: 16px; border-radius: 18px; }
+    .cover-logo { width: 72px; height: 72px; margin-bottom: 10px; }
+    .cover-kicker { font-size: 12px; }
+    .cover-title { font-size: 28px; }
+    .cover-sub { font-size: 14px; max-width: 92vw; margin-bottom: 12px; }
+    .stat-chip { font-size: 12px; padding: 6px 10px; margin: 3px; }
+    .cover-cta { font-size: 13px; padding: 8px 14px; }
+    .cover-url { font-size: 13px; }
+
+    /* En vertical: apila las tarjetas cómodamente con foto izquierda + info derecha */
+    .grid-3 { -webkit-flex-direction: column; flex-direction: column; }
+    .card, .grid-3.cols-2 .card, .grid-3.cols-1 .card {
+      max-width: 100%; width: 100%; margin: 5px 0;
+      -webkit-flex-direction: row; flex-direction: row;
+      border-radius: 16px;
+    }
+    .card-img-stage { -webkit-flex: 0 0 42%; flex: 0 0 42%; width: 42%; height: 100%; padding: 8px; }
+    .card-body { -webkit-flex: 1 1 58%; flex: 1 1 58%; width: 58%; padding: 10px 12px; -webkit-justify-content: space-between; justify-content: space-between; }
+    .card-cat { font-size: 10px; }
+    .card-title { font-size: 15px; height: auto; max-height: 3.7em; margin-bottom: 6px; }
+    .card-footer { -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: flex-start; align-items: flex-start; padding-top: 6px; }
+    .price { font-size: 22px; }
+    .price-bs { font-size: 11px; margin-bottom: 5px; }
+    .badge { font-size: 10px; padding: 4px 8px; }
+    .sku-tag { font-size: 10px; padding: 2px 6px; top: 6px; left: 6px; }
+
+    /* Spotlight (1 producto) en vertical */
+    .spotlight { -webkit-flex-direction: column; flex-direction: column; border-radius: 18px; }
+    .spotlight-img { width: 100%; height: 48%; padding: 14px; }
+    .spotlight-info { width: 100%; height: 52%; padding: 14px 16px; }
+    .spotlight-cat { font-size: 12px; margin-bottom: 4px; }
+    .spotlight-title { font-size: 21px; margin-bottom: 8px; }
+    .spotlight-desc { font-size: 13px; margin-bottom: 8px; overflow: hidden; max-height: 4.2em; }
+    .spotlight-price { font-size: 32px; }
+    .spotlight-bs { font-size: 14px; margin-bottom: 8px; }
+
+    /* Folios sorpresa en vertical */
+    .interlude-card, .interlude-card.flip { -webkit-flex-direction: column; flex-direction: column; padding: 12px; border-radius: 18px; }
+    .il-media { width: 100%; height: 38%; max-height: 38%; margin-bottom: 10px; border-radius: 14px; }
+    .il-content { width: 100%; height: 62%; padding: 4px 6px; }
+    .il-tag { font-size: 10px; padding: 4px 10px; margin-bottom: 8px; }
+    .il-title { font-size: 20px; margin-bottom: 8px; }
+    .il-divider { width: 60px; height: 4px; margin-bottom: 8px; }
+    .il-body { font-size: 13px; margin-bottom: 10px; }
+    .il-weather-box { font-size: 12px; padding: 5px 10px; margin-bottom: 8px; }
+    .il-cta { font-size: 12px; padding: 8px 10px; }
+
+    /* Modo En Vivo en vertical */
+    .live-stage { -webkit-flex-direction: column; flex-direction: column; }
+    .live-player-wrap { -webkit-flex: 0 0 58%; flex: 0 0 58%; width: 100%; border-radius: 14px; }
+    .live-sidebar { width: 100%; -webkit-flex: 1 1 40%; flex: 1 1 40%; margin-left: 0; margin-top: 8px; border-radius: 14px; }
+    .live-side-head { padding: 5px 8px; font-size: 11px; }
+    .live-side-title { font-size: 14px; }
+    .live-side-price { font-size: 18px; }
+    .controls { right: 10px; bottom: 52px; padding: 5px 6px; }
+    .ctrl-btn { padding: 5px 9px; font-size: 12px; }
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js" defer></script>
 </head>
@@ -652,12 +725,22 @@
     }
   }
 
+  function getUrlModeOverride() {
+    try {
+      var m = String(window.location.search || '').match(/[?&]mode=([123])\b/);
+      if (m) return Number(m[1]);
+    } catch (e) {}
+    return null;
+  }
+
   function buildSlides() {
     applyHeaderAndConfig();
     var cfg = (payload && payload.config) ? payload.config : {};
     var products = (payload && payload.products && payload.products.length) ? payload.products : [];
     var interludes = (cfg.interludes_enabled !== false && payload && payload.interludes && payload.interludes.length) ? payload.interludes : [];
-    var step = cfg.mode === 1 ? 1 : 3;
+    var urlMode = getUrlModeOverride();
+    var rawMode = urlMode || Number(cfg.mode || 3);
+    var step = (rawMode === 1 || rawMode === 2 || rawMode === 3) ? rawMode : 3;
     var every = Math.max(2, Number(cfg.interlude_every) || 7);
 
     var catNames = [];

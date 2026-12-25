@@ -16,6 +16,7 @@ class TvDisplayService
     public const VALID_TOPICS = ['geme', 'humor', 'zone', 'ia', 'daily'];
     public const VALID_ZONES = ['zuata_aragua', 'venezuela', 'none'];
     public const VALID_LIVE_LAYOUTS = ['lbar', 'fullscreen'];
+    public const VALID_MODES = [1, 2, 3];
     public const DEFAULT_TOPIC_WEIGHTS = [
         'daily' => 1,
         'zone' => 2,
@@ -69,7 +70,8 @@ class TvDisplayService
 
         $seconds = max(4, min(30, (int) Setting::get('tv_display_seconds', '7')));
         $every = max(2, min(20, (int) Setting::get('tv_display_interlude_every', '7')));
-        $mode = (int) Setting::get('tv_display_mode', '3') === 1 ? 1 : 3;
+        $rawMode = (int) Setting::get('tv_display_mode', '3');
+        $mode = in_array($rawMode, self::VALID_MODES, true) ? $rawMode : 3;
 
         $liveLayout = (string) Setting::get('tv_display_live_layout', 'lbar');
         if (! in_array($liveLayout, self::VALID_LIVE_LAYOUTS, true)) {
@@ -120,7 +122,8 @@ class TvDisplayService
             ->all();
         Setting::set('tv_display_category_ids', json_encode($catIds));
 
-        Setting::set('tv_display_mode', ((int) ($data['mode'] ?? 3)) === 1 ? '1' : '3');
+        $saveMode = (int) ($data['mode'] ?? 3);
+        Setting::set('tv_display_mode', (string) (in_array($saveMode, self::VALID_MODES, true) ? $saveMode : 3));
         Setting::set('tv_display_seconds', (string) max(4, min(30, (int) ($data['seconds'] ?? 7))));
         Setting::set('tv_display_show_prices', ! empty($data['show_prices']) ? '1' : '0');
         Setting::set('tv_display_show_bs', ! empty($data['show_bs']) ? '1' : '0');

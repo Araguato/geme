@@ -91,8 +91,10 @@
                                 <label class="form-label small fw-semibold" for="tv_mode">Diseño de productos</label>
                                 <select class="form-select" id="tv_mode" name="mode">
                                     <option value="3" @selected($config['mode'] === 3)>Vitrina TV (3 productos por pantalla)</option>
+                                    <option value="2" @selected($config['mode'] === 2)>Compacto / Celular y tablet (2 productos por pantalla)</option>
                                     <option value="1" @selected($config['mode'] === 1)>Destacado (1 producto por pantalla)</option>
                                 </select>
+                                <div class="form-text">También puedes abrir en un celular <code>/tv?mode=2</code> o <code>/tv?mode=1</code> sin cambiar el TV.</div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label small fw-semibold" for="tv_seconds">Duración por diapositiva (seg.)</label>
