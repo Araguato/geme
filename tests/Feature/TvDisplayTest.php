@@ -156,4 +156,39 @@ class TvDisplayTest extends TestCase
         $this->assertSame('video', $service->resolveLiveStream('https://tienda.quorixtech.eu/storage/charla.mp4')['type']);
         $this->assertSame('iframe', $service->resolveLiveStream('https://live.quorixtech.eu/webrtc/live/')['type']);
     }
+
+    public function test_topic_weights_control_relative_frequency_without_consecutive_duplicates(): void
+    {
+        $admin = $this->makeUser('admin');
+
+        $this->actingAs($admin)->post('/settings/tv', [
+            'enabled' => 1,
+            'mode' => 3,
+            'seconds' => 7,
+            'interludes_enabled' => 1,
+            'interlude_every' => 7,
+            'topics' => ['geme', 'zone', 'humor', 'ia'],
+            'topic_weights' => [
+                'geme' => 4,
+                'zone' => 2,
+                'humor' => 1,
+                'ia' => 1,
+            ],
+            'zone' => 'zuata_aragua',
+        ])->assertRedirect('/settings/tv');
+
+        $json = $this->get('/tv/data')->assertOk()->json();
+        $themes = array_column($json['interludes'], 'theme');
+        $counts = array_count_values($themes);
+
+        // Con pesos 4:2:1:1 en 24 folios, GEME debe aparecer claramente más que Zuata, y Zuata más que Humor/IA
+        $this->assertGreaterThan($counts['zuata'], $counts['geme']);
+        $this->assertGreaterThan($counts['humor'], $counts['zuata']);
+        $this->assertGreaterThan($counts['ia'], $counts['zuata']);
+
+        // Nunca deben aparecer dos folios del mismo tema seguidos cuando hay otros activos
+        for ($i = 1; $i < count($themes); $i++) {
+            $this->assertNotSame($themes[$i - 1], $themes[$i], "Tema repetido en posición {$i}");
+        }
+    }
 }

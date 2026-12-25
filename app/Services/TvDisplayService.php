@@ -16,6 +16,13 @@ class TvDisplayService
     public const VALID_TOPICS = ['geme', 'humor', 'zone', 'ia', 'daily'];
     public const VALID_ZONES = ['zuata_aragua', 'venezuela', 'none'];
     public const VALID_LIVE_LAYOUTS = ['lbar', 'fullscreen'];
+    public const DEFAULT_TOPIC_WEIGHTS = [
+        'daily' => 1,
+        'zone' => 2,
+        'humor' => 1,
+        'ia' => 1,
+        'geme' => 2,
+    ];
     public const SENIAT_DEADLINE = '2027-04-19';
 
     public function isEnabled(): bool
@@ -38,6 +45,16 @@ class TvDisplayService
             $topics = self::VALID_TOPICS;
         }
         $topics = array_values(array_intersect(self::VALID_TOPICS, $topics));
+
+        $rawWeights = json_decode((string) Setting::get('tv_display_topic_weights', ''), true);
+        $topicWeights = self::DEFAULT_TOPIC_WEIGHTS;
+        if (is_array($rawWeights)) {
+            foreach (self::VALID_TOPICS as $tp) {
+                if (isset($rawWeights[$tp])) {
+                    $topicWeights[$tp] = max(1, min(4, (int) $rawWeights[$tp]));
+                }
+            }
+        }
 
         $notices = json_decode((string) Setting::get('tv_display_custom_notices', '[]'), true);
         if (! is_array($notices)) {
@@ -74,6 +91,7 @@ class TvDisplayService
             'interludes_enabled' => Setting::get('tv_display_interludes_enabled', '1') === '1',
             'interlude_every' => $every,
             'topics' => $topics,
+            'topic_weights' => $topicWeights,
             'zone' => $zone,
             'weather_enabled' => Setting::get('tv_display_weather_enabled', '1') === '1',
             'custom_notices' => $notices,
@@ -112,6 +130,15 @@ class TvDisplayService
 
         $topics = array_values(array_intersect(self::VALID_TOPICS, (array) ($data['topics'] ?? [])));
         Setting::set('tv_display_topics', json_encode($topics));
+
+        $weights = self::DEFAULT_TOPIC_WEIGHTS;
+        $incomingWeights = (array) ($data['topic_weights'] ?? []);
+        foreach (self::VALID_TOPICS as $tp) {
+            if (isset($incomingWeights[$tp])) {
+                $weights[$tp] = max(1, min(4, (int) $incomingWeights[$tp]));
+            }
+        }
+        Setting::set('tv_display_topic_weights', json_encode($weights));
 
         $zone = (string) ($data['zone'] ?? 'zuata_aragua');
         Setting::set('tv_display_zone', in_array($zone, self::VALID_ZONES, true) ? $zone : 'zuata_aragua');
@@ -458,32 +485,81 @@ class TvDisplayService
             $pools['ia'] = $this->rotateArray($iaCards, $daySeed % count($iaCards));
         }
 
-        // Intercala las distintas temáticas en orden rotativo atractivo (evitando repetir dos iguales seguidas)
-        $order = ['notice', 'daily', 'geme', 'humor', 'zone', 'ia'];
+        // Intercala las distintas temáticas respetando el peso/frecuencia de cada una (smooth weighted round-robin)
+        // y evitando repetir dos folios de la misma temática seguidos cuando hay otras activas.
+        $weights = $config['topic_weights'] ?? self::DEFAULT_TOPIC_WEIGHTS;
         $result = [];
-        $cursors = array_fill_keys(array_keys($pools), 0);
-        $maxCards = 20;
+        $maxCards = 24;
+
+        // Avisos personalizados siempre aparecen primero (alta visibilidad)
+        if (! empty($pools['notice'])) {
+            foreach ($pools['notice'] as $card) {
+                $card['flip'] = (count($result) % 2) === 1;
+                $result[] = $card;
+                if (count($result) >= $maxCards) {
+                    return $result;
+                }
+            }
+            unset($pools['notice']);
+        }
+
+        $activeKeys = array_values(array_filter(
+            ['geme', 'zone', 'humor', 'ia', 'daily'],
+            fn ($k) => ! empty($pools[$k])
+        ));
+
+        if (empty($activeKeys)) {
+            return $result;
+        }
+
+        $poolWeights = [];
+        $currentScore = [];
+        $cursors = [];
+        $totalWeight = 0;
+        foreach ($activeKeys as $k) {
+            $w = max(1, min(4, (int) ($weights[$k] ?? 1)));
+            $poolWeights[$k] = $w;
+            $currentScore[$k] = 0;
+            $cursors[$k] = 0;
+            $totalWeight += $w;
+        }
+
+        // Asegura que "daily" (tema del día) aparezca al menos una vez temprano sin dominar la repetición si solo tiene 1 tarjeta
+        $dailyLimit = isset($pools['daily']) ? max(1, (int) ($weights['daily'] ?? 1)) : 0;
+        $dailyUsed = 0;
+        $lastKey = null;
 
         while (count($result) < $maxCards) {
-            $addedAny = false;
-            foreach ($order as $key) {
-                if (! isset($pools[$key])) {
-                    continue;
-                }
-                if ($cursors[$key] < count($pools[$key])) {
-                    $card = $pools[$key][$cursors[$key]];
-                    $card['flip'] = (count($result) % 2) === 1;
-                    $result[] = $card;
-                    $cursors[$key]++;
-                    $addedAny = true;
-                    if (count($result) >= $maxCards) {
-                        break;
-                    }
-                }
-            }
-            if (! $addedAny) {
+            $eligible = array_values(array_filter($activeKeys, function ($k) use ($dailyUsed, $dailyLimit) {
+                return $k !== 'daily' || $dailyUsed < $dailyLimit;
+            }));
+            if (empty($eligible)) {
                 break;
             }
+
+            foreach ($eligible as $k) {
+                $currentScore[$k] += $poolWeights[$k];
+            }
+
+            // Elegir mayor score acumulado, evitando repetir el tema anterior si hay alternativas
+            $candidates = count($eligible) > 1
+                ? array_values(array_filter($eligible, fn ($k) => $k !== $lastKey))
+                : $eligible;
+
+            usort($candidates, fn ($a, $b) => $currentScore[$b] <=> $currentScore[$a]);
+            $pick = $candidates[0];
+            $currentScore[$pick] -= $totalWeight;
+
+            $pool = $pools[$pick];
+            $card = $pool[$cursors[$pick] % count($pool)];
+            $cursors[$pick]++;
+            if ($pick === 'daily') {
+                $dailyUsed++;
+            }
+
+            $card['flip'] = (count($result) % 2) === 1;
+            $result[] = $card;
+            $lastKey = $pick;
         }
 
         return $result;

@@ -201,26 +201,36 @@
                                     </div>
                                 </div>
 
-                                <div class="small fw-semibold mb-1">Temáticas activas (rotan automáticamente cada día):</div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="topics[]" value="daily" id="tp_daily" @checked(in_array('daily', $config['topics'], true))>
-                                    <label class="form-check-label small" for="tp_daily">Tema del día, efemérides de Venezuela/Aragua y clima en vivo</label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="topics[]" value="zone" id="tp_zone" @checked(in_array('zone', $config['topics'], true))>
-                                    <label class="form-check-label small" for="tp_zone">Naturaleza, historia y cultura de la zona (Embalse de Zuata, aves, La Llora, Henri Pittier…)</label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="topics[]" value="humor" id="tp_humor" @checked(in_array('humor', $config['topics'], true))>
-                                    <label class="form-check-label small" for="tp_humor">Pausa para sonreír (humor tecnológico limpio)</label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="topics[]" value="ia" id="tp_ia" @checked(in_array('ia', $config['topics'], true))>
-                                    <label class="form-check-label small" for="tp_ia">Datos sorprendentes de Inteligencia Artificial y tecnología</label>
-                                </div>
-                                <div class="form-check mb-2">
-                                    <input class="form-check-input" type="checkbox" name="topics[]" value="geme" id="tp_geme" @checked(in_array('geme', $config['topics'], true))>
-                                    <label class="form-check-label small" for="tp_geme">GEME ERP para PYMEs + cuenta regresiva automática al 19 de abril (SENIAT SNAT/2026/00093)</label>
+                                <div class="small fw-semibold mb-2">Temáticas activas y frecuencia relativa (rotan cada día):</div>
+                                @php
+                                    $topicDefs = [
+                                        'daily' => 'Tema del día, efemérides y clima en vivo',
+                                        'zone'  => 'Naturaleza y cultura local (Zuata, aves, La Llora, Henri Pittier…)',
+                                        'humor' => 'Pausa para sonreír (humor tecnológico limpio)',
+                                        'ia'    => 'Datos sorprendentes de IA y tecnología',
+                                        'geme'  => 'GEME ERP para PYMEs + cuenta regresiva 19 de abril (SENIAT)',
+                                    ];
+                                    $weights = $config['topic_weights'] ?? \App\Services\TvDisplayService::DEFAULT_TOPIC_WEIGHTS;
+                                @endphp
+                                <div class="d-flex flex-column gap-2 mb-2">
+                                    @foreach($topicDefs as $tpKey => $tpLabel)
+                                        @php
+                                            $tpChecked = in_array($tpKey, $config['topics'], true);
+                                            $tpWeight = (int) old('topic_weights.' . $tpKey, $weights[$tpKey] ?? 1);
+                                        @endphp
+                                        <div class="d-flex justify-content-between align-items-center gap-2 border rounded px-2 py-1 bg-light">
+                                            <div class="form-check mb-0">
+                                                <input class="form-check-input tv-topic-cb" type="checkbox" name="topics[]" value="{{ $tpKey }}" id="tp_{{ $tpKey }}" data-weight-select="tw_{{ $tpKey }}" @checked($tpChecked)>
+                                                <label class="form-check-label small" for="tp_{{ $tpKey }}">{{ $tpLabel }}</label>
+                                            </div>
+                                            <select class="form-select form-select-sm" style="width: 145px; flex-shrink: 0;" name="topic_weights[{{ $tpKey }}]" id="tw_{{ $tpKey }}" @disabled(!$tpChecked)>
+                                                <option value="1" @selected($tpWeight === 1)>Normal (1×)</option>
+                                                <option value="2" @selected($tpWeight === 2)>Frecuente (2×)</option>
+                                                <option value="3" @selected($tpWeight === 3)>Alta (3×)</option>
+                                                <option value="4" @selected($tpWeight === 4)>Prioritaria (4×)</option>
+                                            </select>
+                                        </div>
+                                    @endforeach
                                 </div>
 
                                 <div class="form-check border-top pt-2">
@@ -400,6 +410,13 @@
             input.select();
             document.execCommand('copy');
         }
+    });
+
+    document.querySelectorAll('.tv-topic-cb').forEach(cb => {
+        cb.addEventListener('change', function () {
+            const sel = document.getElementById(this.dataset.weightSelect);
+            if (sel) sel.disabled = !this.checked;
+        });
     });
 
     updateSummary();
