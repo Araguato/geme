@@ -38,15 +38,15 @@ rtmpAddress: :1935
 
 hls: yes
 hlsAddress: 127.0.0.1:8888
-hlsAllowOrigin: '${ORIG_ESC}'
+hlsAllowOrigins: ['${ORIG_ESC}']
 hlsVariant: lowLatency
-hlsSegmentCount: 5
+hlsSegmentCount: 7
 hlsSegmentDuration: 1s
 hlsPartDuration: 200ms
 
 webrtc: yes
 webrtcAddress: 127.0.0.1:8889
-webrtcAllowOrigin: '${ORIG_ESC}'
+webrtcAllowOrigins: ['${ORIG_ESC}']
 webrtcLocalUDPAddress: :8189
 webrtcLocalTCPAddress: :8189
 webrtcAdditionalHosts: ${ADDITIONAL_HOSTS_YAML}
