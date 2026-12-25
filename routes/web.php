@@ -51,6 +51,7 @@ use App\Http\Controllers\DeliveryNoteController;
 use App\Http\Controllers\SupplierInvoiceOcrController;
 use App\Http\Controllers\SupplierInvoiceProductController;
 use App\Http\Controllers\InventoryBookController;
+use App\Http\Controllers\TvDisplayController;
 use Illuminate\Support\Facades\Route;
 
 // Grupos de roles (misma matriz que el menú en resources/views/layout.blade.php)
@@ -71,6 +72,10 @@ Route::get('catalogo', [CatalogController::class, 'index'])->name('catalog.index
 Route::get('catalogo/feed/meta.csv', [CatalogController::class, 'metaFeed'])->name('catalog.feed.meta');
 Route::get('catalogo/barcode/{barcode}', [CatalogController::class, 'showByBarcode'])->name('catalog.showByBarcode');
 Route::get('catalogo/{product}', [CatalogController::class, 'show'])->name('catalog.show');
+
+// Pantalla Smart TV dinámica (desactivada por defecto; activable por tienda en /settings/tv)
+Route::get('tv', [TvDisplayController::class, 'show'])->name('tv.show');
+Route::get('tv/data', [TvDisplayController::class, 'data'])->name('tv.data');
 
 // Páginas legales
 Route::get('terminos', function () {
@@ -341,6 +346,10 @@ Route::middleware(['auth', $adminOnly])->group(function () {
     // Apariencia / tema visual
     Route::get('settings/appearance', [SettingController::class, 'editAppearance'])->name('settings.appearance.edit');
     Route::post('settings/appearance', [SettingController::class, 'updateAppearance'])->name('settings.appearance.update');
+
+    // Pantalla Smart TV (vitrina dinámica opcional por tienda)
+    Route::get('settings/tv', [TvDisplayController::class, 'edit'])->name('settings.tv.edit');
+    Route::post('settings/tv', [TvDisplayController::class, 'update'])->name('settings.tv.update');
 
     // Configuración de finanzas (activar/desactivar módulo de costos)
     Route::get('settings/finances', [SettingController::class, 'editFinances'])->name('settings.finances.edit');

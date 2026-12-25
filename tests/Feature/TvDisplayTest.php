@@ -1,0 +1,115 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AuditLog;
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\TvDisplayService;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class TvDisplayTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function makeUser(string $role): User
+    {
+        $u = User::factory()->create();
+        $u->roles()->attach(Role::firstOrCreate(['name' => $role])->id);
+
+        return $u;
+    }
+
+    public function test_tv_display_is_disabled_by_default_and_returns_404(): void
+    {
+        $this->get('/tv')->assertNotFound();
+        $this->get('/tv/data')->assertNotFound();
+    }
+
+    public function test_only_admin_can_access_tv_settings(): void
+    {
+        $this->actingAs($this->makeUser('cajero'))->get('/settings/tv')->assertForbidden();
+        $this->actingAs($this->makeUser('admin'))->get('/settings/tv')->assertOk()->assertSee('Pantalla Smart TV');
+    }
+
+    public function test_admin_can_enable_and_filter_categories_with_custom_notices(): void
+    {
+        $admin = $this->makeUser('admin');
+        $audio = Category::create(['name' => 'Tecno · Audífonos inalámbricos', 'is_active' => true, 'show_in_catalog' => true]);
+        $cables = Category::create(['name' => 'Tecno · Cables', 'is_active' => true, 'show_in_catalog' => true]);
+
+        Product::create(['name' => 'A11 Pro BT', 'sku' => 'BT-01', 'category_id' => $audio->id, 'price' => 17.24, 'is_active' => true, 'show_in_catalog' => true]);
+        Product::create(['name' => 'Cable USB-C 2m', 'sku' => 'CB-01', 'category_id' => $cables->id, 'price' => 3.50, 'is_active' => true, 'show_in_catalog' => true]);
+
+        $this->actingAs($admin)->post('/settings/tv', [
+            'enabled' => 1,
+            'kicker' => 'Carolinas · TIENDA TECNOLÓGICA',
+            'title' => 'CATÁLOGO TECNO',
+            'subtitle' => 'Selección destacada',
+            'footer_cta' => 'Pregunta a nuestro vendedor',
+            'category_ids' => [$audio->id],
+            'mode' => 3,
+            'seconds' => 7,
+            'show_prices' => 1,
+            'show_bs' => 1,
+            'show_bcv_bar' => 1,
+            'interludes_enabled' => 1,
+            'interlude_every' => 7,
+            'topics' => ['daily', 'geme', 'zone', 'humor', 'ia'],
+            'zone' => 'zuata_aragua',
+            'weather_enabled' => 1,
+            'custom_notices_text' => "Promo del día | 10% menos en audífonos hoy\n",
+        ])->assertRedirect('/settings/tv');
+
+        $this->assertTrue(AuditLog::where('action', 'settings.tv.update')->exists());
+
+        // Vista HTML pública disponible
+        $this->get('/tv')
+            ->assertOk()
+            ->assertSee('Carolinas · TIENDA TECNOLÓGICA')
+            ->assertSee('CATÁLOGO TECNO');
+
+        // JSON vivo filtrado sin cables y con folios dinámicos
+        $json = $this->get('/tv/data')->assertOk()->json();
+        $this->assertSame(1, $json['stats']['products']);
+        $this->assertSame('A11 Pro BT', $json['products'][0]['title']);
+
+        $themes = array_column($json['interludes'], 'theme');
+        $this->assertContains('notice', $themes);
+        $this->assertContains('daily', $themes);
+        $this->assertContains('geme', $themes);
+        $this->assertContains('zuata', $themes);
+        $this->assertContains('humor', $themes);
+        $this->assertContains('ia', $themes);
+        $this->assertSame('Promo del día', $json['interludes'][0]['title']);
+    }
+
+    public function test_daily_theme_and_rotation_adapt_to_date(): void
+    {
+        $service = app(TvDisplayService::class);
+        $service->saveConfig([
+            'enabled' => true,
+            'mode' => 3,
+            'seconds' => 7,
+            'interludes_enabled' => true,
+            'interlude_every' => 7,
+            'topics' => ['daily', 'zone', 'geme'],
+            'zone' => 'zuata_aragua',
+        ]);
+
+        $lloraDay = $service->buildPayload(Carbon::create(2026, 11, 2, 10, 0, 0, 'America/Caracas'));
+        $lloraDaily = collect($lloraDay['interludes'])->firstWhere('theme', 'daily');
+        $this->assertStringContainsString('La Llora', $lloraDaily['title']);
+
+        $victoriaDay = $service->buildPayload(Carbon::create(2027, 2, 12, 10, 0, 0, 'America/Caracas'));
+        $victoriaDaily = collect($victoriaDay['interludes'])->firstWhere('theme', 'daily');
+        $this->assertStringContainsString('La Victoria', $victoriaDaily['title']);
+
+        $gemeCard = collect($victoriaDay['interludes'])->firstWhere('theme', 'geme');
+        $this->assertStringContainsString('Faltan 66 días', $gemeCard['body']);
+    }
+}

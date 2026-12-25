@@ -20,6 +20,24 @@ Dieses Dokument hält fest, welche Änderungen (insbesondere an der Datenbank) z
 
 ---
 
+## 2026-12-25 – Módulo opcional Pantalla Smart TV (`/tv` y `/settings/tv`)
+
+- **Branch/Tag:** `master`
+- **Feature/Beschreibung:**
+  - Nuevo módulo **Pantalla Smart TV** desactivado por defecto (`tv_display_enabled = 0`; `/tv` y `/tv/data` responden `404` hasta que el Admin lo active en `/settings/tv`).
+  - `TvDisplayService` + `TvDisplayController` + `resources/views/tv/show.blade.php` + `resources/views/settings/tv.blade.php`: vitrina fullscreen 16:9 auto-actualizable cada 15 min (con respaldo en caché `localStorage` ante caídas de Wi-Fi), filtro multicategoría con grupos rápidos (ej. `+ Tecno`), precios en USD y Bs. a tasa BCV vigente, clima en vivo opcional (Open-Meteo), folios dinámicos rotativos por día (efemérides de Venezuela/Aragua, naturaleza y cultura de Zuata/La Victoria/Aragua, humor tech, datos de IA, GEME ERP con cuenta regresiva automática al 19 de abril de 2027 `SNAT/2026/00093`) y avisos personalizados del día.
+  - Ilustraciones optimizadas incluidas en `public/images/tv/interlude_*.jpg`.
+- **Neue Migrationen:**
+  - Keine (usa la tabla `settings` existente)
+- **Betroffene Tabellen:**
+  - `settings` (nuevas claves `tv_display_*`)
+- **Lokale Schritte:**
+  - `php artisan test tests/Feature/TvDisplayTest.php`
+- **Server/CapRover Schritte:**
+  - Deploy + Force Build desde `master` (no requiere migraciones). Activar únicamente en las tiendas que lo necesiten desde `Administración → Tienda en línea → Pantalla Smart TV`.
+
+---
+
 ## 2026-12-24 – Exportación de catálogo multicategoría, grupos por prefijo y descarga directa en CSV
 
 - **Branch/Tag:** `master`
