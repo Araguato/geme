@@ -273,51 +273,64 @@
   .spotlight-price { font-size: 50px; font-size: 6.8vh; font-weight: 900; color: #22d3ee; line-height: 1.05; }
   .spotlight-bs { font-size: 20px; font-size: 2.4vh; color: #fde68a; font-weight: 700; margin-top: 4px; margin-bottom: 2vh; }
 
-  /* Interlude card */
+  /* Interlude card — Outfits distintos a las tarjetas de productos + tipografía grande para TV 32" */
   .interlude-card {
     display: -webkit-flex; display: flex;
     -webkit-flex-direction: row; flex-direction: row;
     -webkit-align-items: center; align-items: center;
-    width: 100%; height: 100%; border-radius: 26px;
-    border: 2px solid #22d3ee; background: #0d213b;
-    padding: 2.8vh 2.4vw;
-    box-shadow: 0 20px 50px rgba(0,0,0,0.52);
+    width: 100%; height: 100%; border-radius: 28px;
+    border: 4px solid #22d3ee; background: #0d213b;
+    padding: 3vh 2.6vw;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.62);
+    position: relative;
   }
   .interlude-card.flip { -webkit-flex-direction: row-reverse; flex-direction: row-reverse; }
   .il-media {
-    width: 49%; height: 100%; max-height: 68vh; border-radius: 18px; overflow: hidden;
-    border: 2px solid #22d3ee; background: #050b16;
+    width: 45%; height: 100%; max-height: 68vh; border-radius: 20px; overflow: hidden;
+    border: 3px solid #22d3ee; background: #050b16;
     -webkit-flex-shrink: 0; flex-shrink: 0;
   }
   .il-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .il-content {
-    width: 51%;
+    width: 55%;
     display: -webkit-flex; display: flex;
     -webkit-flex-direction: column; flex-direction: column;
     -webkit-justify-content: center; justify-content: center;
-    padding: 1vh 2.2vw;
+    padding: 1vh 2.4vw;
+  }
+  .il-header-row {
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-flex-wrap: wrap; flex-wrap: wrap;
+    margin-bottom: 2vh;
   }
   .il-tag {
-    display: inline-block; align-self: flex-start;
-    padding: 7px 16px; border-radius: 999px;
-    font-size: 14px; font-size: 1.7vh; font-weight: 800; letter-spacing: 0.04em;
-    border: 1px solid #22d3ee; background: #083344; color: #f8fafc;
-    margin-bottom: 1.6vh;
+    display: inline-block;
+    padding: 8px 18px; border-radius: 999px;
+    font-size: 16px; font-size: 2.05vh; font-weight: 900; letter-spacing: 0.05em;
+    border: 2px solid #22d3ee; background: #083344; color: #ffffff;
+    margin-right: 10px;
   }
-  .il-title { font-size: 32px; font-size: 4.4vh; font-weight: 900; line-height: 1.12; color: #fff; margin-bottom: 1.4vh; }
-  .il-divider { width: 90px; height: 5px; border-radius: 999px; background: #22d3ee; margin-bottom: 1.6vh; }
-  .il-body { font-size: 19px; font-size: 2.45vh; line-height: 1.4; color: #e2e8f0; white-space: pre-line; margin-bottom: 1.8vh; }
+  .il-step-badge {
+    display: inline-block;
+    padding: 7px 15px; border-radius: 999px;
+    font-size: 16px; font-size: 2vh; font-weight: 900;
+    background: #f59e0b; color: #090d16;
+  }
+  .il-title { font-size: 38px; font-size: 5.3vh; font-weight: 900; line-height: 1.08; color: #ffffff; margin-bottom: 1.6vh; }
+  .il-divider { width: 110px; height: 6px; border-radius: 999px; background: #22d3ee; margin-bottom: 2vh; }
+  .il-body { font-size: 24px; font-size: 3.35vh; font-weight: 600; line-height: 1.34; color: #f1f5f9; white-space: pre-line; margin-bottom: 2.2vh; }
   .il-weather-box {
     display: inline-block; align-self: flex-start;
-    padding: 7px 15px; border-radius: 12px;
-    background: rgba(15,23,42,0.8); border: 1px solid rgba(34,211,238,0.5);
-    font-size: 16px; font-size: 2vh; font-weight: 800; color: #bae6fd;
-    margin-bottom: 1.6vh;
+    padding: 8px 18px; border-radius: 12px;
+    background: rgba(15,23,42,0.82); border: 2px solid rgba(56,189,248,0.65);
+    font-size: 18px; font-size: 2.3vh; font-weight: 800; color: #bae6fd;
+    margin-bottom: 1.8vh;
   }
   .il-cta {
-    padding: 12px 18px; border-radius: 14px;
-    font-size: 16px; font-size: 2vh; font-weight: 800; text-align: center;
-    background: #3b270b; border: 1.5px solid #f59e0b; color: #fef3c7;
+    padding: 15px 22px; border-radius: 16px;
+    font-size: 19px; font-size: 2.55vh; font-weight: 900; text-align: center;
+    background: #f59e0b; border: 2px solid #fde68a; color: #090d16;
   }
 
   /* Bottom bar + progress */
@@ -560,12 +573,12 @@
   var WEATHER_CACHE_KEY = 'geme_tv_weather_v1';
 
   var THEME_STYLES = {
-    geme:   { accent: '#22d3ee', bg: '#0d213b', tagBg: '#083344', ctaBg: '#3b270b', ctaLine: '#f59e0b', ctaFg: '#fef3c7' },
-    humor:  { accent: '#f59e0b', bg: '#1a1936', tagBg: '#451a03', ctaBg: '#13294b', ctaLine: '#22d3ee', ctaFg: '#e0f2fe' },
-    zuata:  { accent: '#10b981', bg: '#0d2b23', tagBg: '#064e3b', ctaBg: '#0b3b2e', ctaLine: '#34d399', ctaFg: '#ecfdf5' },
-    ia:     { accent: '#38bdf8', bg: '#141b3d', tagBg: '#172554', ctaBg: '#2e1065', ctaLine: '#a855f7', ctaFg: '#f3e8ff' },
-    daily:  { accent: '#38bdf8', bg: '#0f2544', tagBg: '#0c4a6e', ctaBg: '#164e63', ctaLine: '#22d3ee', ctaFg: '#ecfeff' },
-    notice: { accent: '#f43f5e', bg: '#2b1025', tagBg: '#881337', ctaBg: '#451a03', ctaLine: '#f59e0b', ctaFg: '#fef3c7' }
+    geme:   { accent: '#fbbf24', bg: 'linear-gradient(135deg, #1b1507 0%, #0b2938 60%, #071926 100%)', tagBg: '#92400e', tagFg: '#fef3c7', ctaBg: '#f59e0b', ctaLine: '#fde68a', ctaFg: '#090d16' },
+    humor:  { accent: '#fb923c', bg: 'linear-gradient(135deg, #2e1065 0%, #4c1d95 55%, #1e1b4b 100%)', tagBg: '#9a3412', tagFg: '#ffedd5', ctaBg: '#fb923c', ctaLine: '#fed7aa', ctaFg: '#1c0a00' },
+    zuata:  { accent: '#34d399', bg: 'linear-gradient(135deg, #052e16 0%, #065f46 55%, #042f2e 100%)', tagBg: '#064e3b', tagFg: '#d1fae5', ctaBg: '#10b981', ctaLine: '#a7f3d0', ctaFg: '#022c22' },
+    ia:     { accent: '#c084fc', bg: 'linear-gradient(135deg, #170b3b 0%, #1e1b4b 55%, #0f172a 100%)', tagBg: '#581c87', tagFg: '#f3e8ff', ctaBg: '#a855f7', ctaLine: '#e9d5ff', ctaFg: '#ffffff' },
+    daily:  { accent: '#38bdf8', bg: 'linear-gradient(135deg, #082f49 0%, #0c4a6e 55%, #0f172a 100%)', tagBg: '#0369a1', tagFg: '#e0f2fe', ctaBg: '#38bdf8', ctaLine: '#bae6fd', ctaFg: '#082f49' },
+    notice: { accent: '#fb7185', bg: 'linear-gradient(135deg, #4c0519 0%, #881337 55%, #2e0716 100%)', tagBg: '#9f1239', tagFg: '#ffe4e6', ctaBg: '#fbbf24', ctaLine: '#fef3c7', ctaFg: '#1f0900' }
   };
 
   var payload = @json($initialPayload);
@@ -776,12 +789,24 @@
       cats: catNames.length
     }];
 
+    // Agrupar miniseries (continue_group === true) para reproducirlas consecutivamente (ej. GEME 1/3 -> 2/3 -> 3/3)
+    var interludeBlocks = [];
+    for (i = 0; i < interludes.length; i++) {
+      if (interludes[i].continue_group && interludeBlocks.length > 0) {
+        interludeBlocks[interludeBlocks.length - 1].push(interludes[i]);
+      } else {
+        interludeBlocks.push([interludes[i]]);
+      }
+    }
+
     var ilCursor = 0;
     for (i = 0; i < productSlides.length; i++) {
       out.push(productSlides[i]);
-      if (interludes.length > 0 && ((i + 1) % every === 0) && i < productSlides.length - 1) {
-        var il = interludes[ilCursor % interludes.length];
-        out.push({ type: 'interlude', cat: il.tag, item: il });
+      if (interludeBlocks.length > 0 && ((i + 1) % every === 0) && i < productSlides.length - 1) {
+        var blk = interludeBlocks[ilCursor % interludeBlocks.length];
+        for (var b = 0; b < blk.length; b++) {
+          out.push({ type: 'interlude', cat: blk[b].tag, item: blk[b] });
+        }
         ilCursor++;
       }
     }
@@ -1014,11 +1039,14 @@
       var weatherHtml = (il.show_weather && weatherInfo)
         ? '<div class="il-weather-box">' + esc(weatherInfo.icon) + ' ' + weatherInfo.temp + '\u00B0C · ' + esc(weatherInfo.desc) + ' en ' + esc(weatherInfo.label) + '</div>'
         : '';
+      var stepHtml = il.step_badge
+        ? '<div class="il-step-badge" style="background:' + st.accent + ';color:#090d16;">' + esc(il.step_badge) + '</div>'
+        : '';
       stageEl.innerHTML = '<div class="slide">'
         + '<div class="interlude-card' + (il.flip ? ' flip' : '') + '" style="border-color:' + st.accent + ';background:' + st.bg + ';">'
         + '<div class="il-media" style="border-color:' + st.accent + ';"><img src="' + esc(il.image) + '" alt="' + esc(il.title) + '"></div>'
         + '<div class="il-content">'
-        + '<div class="il-tag" style="border-color:' + st.accent + ';background:' + st.tagBg + ';">' + esc(il.tag) + '</div>'
+        + '<div class="il-header-row"><div class="il-tag" style="border-color:' + st.accent + ';background:' + st.tagBg + ';color:' + (st.tagFg || '#ffffff') + ';">' + esc(il.tag) + '</div>' + stepHtml + '</div>'
         + '<h2 class="il-title">' + esc(il.title) + '</h2>'
         + '<div class="il-divider" style="background:' + st.accent + ';"></div>'
         + '<p class="il-body">' + esc(il.body) + '</p>'

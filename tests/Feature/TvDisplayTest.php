@@ -178,17 +178,31 @@ class TvDisplayTest extends TestCase
         ])->assertRedirect('/settings/tv');
 
         $json = $this->get('/tv/data')->assertOk()->json();
-        $themes = array_column($json['interludes'], 'theme');
-        $counts = array_count_values($themes);
+        $interludes = $json['interludes'];
 
-        // Con pesos 4:2:1:1 en 24 folios, GEME debe aparecer claramente más que Zuata, y Zuata más que Humor/IA
+        // Verificar bloques (miniseries con continue_group=true cuentan como 1 bloque consecutivo)
+        $blockThemes = [];
+        $hasGemeSeries = false;
+        foreach ($interludes as $idx => $card) {
+            if (! empty($card['continue_group'])) {
+                if ($card['theme'] === 'geme' && ! empty($card['step_badge'])) {
+                    $hasGemeSeries = true;
+                }
+                continue;
+            }
+            $blockThemes[] = $card['theme'];
+        }
+
+        $this->assertTrue($hasGemeSeries, 'GEME debe incluir miniseries consecutivas con step_badge');
+
+        $counts = array_count_values($blockThemes);
         $this->assertGreaterThan($counts['zuata'], $counts['geme']);
         $this->assertGreaterThan($counts['humor'], $counts['zuata']);
         $this->assertGreaterThan($counts['ia'], $counts['zuata']);
 
-        // Nunca deben aparecer dos folios del mismo tema seguidos cuando hay otros activos
-        for ($i = 1; $i < count($themes); $i++) {
-            $this->assertNotSame($themes[$i - 1], $themes[$i], "Tema repetido en posición {$i}");
+        // Nunca deben aparecer dos bloques independientes del mismo tema seguidos
+        for ($i = 1; $i < count($blockThemes); $i++) {
+            $this->assertNotSame($blockThemes[$i - 1], $blockThemes[$i], "Bloque repetido en posición {$i}");
         }
     }
 

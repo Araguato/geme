@@ -338,170 +338,222 @@ class TvDisplayService
             $pools['daily'] = [$this->dailyThemeCard($now, $zone, $bcvRate, $art)];
         }
 
-        // 3. Folios GEME ERP para PYMEs + cuenta regresiva SENIAT SNAT/2026/00093
+        // 3. Miniseries GEME ERP para PYMEs (2-3 folios cortos consecutivos por bloque, fáciles de leer en TV)
         if (in_array('geme', $topics, true)) {
-            $countdownLine = $daysToSeniat > 0
-                ? "Faltan {$daysToSeniat} días para el 19 de abril de 2027 (Providencia SENIAT SNAT/2026/00093)."
-                : 'La Providencia SENIAT SNAT/2026/00093 de facturación digital ya está vigente.';
+            $countdownShort = $daysToSeniat > 0
+                ? "Faltan {$daysToSeniat} días para el 19 de abril de 2027 (SENIAT SNAT/2026/00093)."
+                : 'La facturación digital SENIAT (SNAT/2026/00093) ya está vigente.';
 
             $pools['geme'] = [
+                // Miniserie A: Formalización antes del 18 de abril (3 folios seguidos)
                 [
-                    'theme' => 'geme',
-                    'tag' => 'GEME ERP · TU PYME AL DÍA ANTES DEL 18 DE ABRIL',
-                    'title' => '¿Tienes una PYME? Prepárate antes del 18 de abril',
-                    'body' => "{$countdownLine}\n\nCon GEME empiezas hoy en Modo Pre-fiscal y pasas a Modo Fiscal sin perder tu inventario, tus precios ni tus clientes.",
-                    'cta' => 'Pregunta hoy al vendedor por GEME — Software diseñado para comercios en Venezuela',
-                    'image' => $art['geme'],
+                    [
+                        'theme' => 'geme',
+                        'tag' => 'GEME ERP · ALERTA PYMES',
+                        'step_badge' => '1 / 3',
+                        'title' => '¿Tienes PYME? Prepárate antes del 18 de abril',
+                        'body' => "{$countdownShort}\n\nNo dejes el orden fiscal para último día.",
+                        'cta' => 'Siguiente: cómo empezar sin estrés →',
+                        'image' => $art['geme'],
+                        'continue_group' => false,
+                    ],
+                    [
+                        'theme' => 'geme',
+                        'tag' => 'GEME ERP · PASO A PASO',
+                        'step_badge' => '2 / 3',
+                        'title' => 'Empieza hoy en Modo Pre-fiscal',
+                        'body' => "Organiza inventario, clientes y caja desde hoy.\n\nAl formalizarte, pasas a Modo Fiscal sin perder tus datos.",
+                        'cta' => 'Siguiente: todo lo que incluye GEME →',
+                        'image' => $art['geme'],
+                        'continue_group' => true,
+                    ],
+                    [
+                        'theme' => 'geme',
+                        'tag' => 'GEME ERP · TODO EN UNO',
+                        'step_badge' => '3 / 3',
+                        'title' => 'Caja BCV + Libros SENIAT + Tienda Web',
+                        'body' => "Ventas en USD y Bs., inventario y nómina en un solo lugar.\n\nHecho para comercios en Venezuela.",
+                        'cta' => '¡Pregunta hoy al vendedor por una demo de GEME!',
+                        'image' => $art['geme'],
+                        'continue_group' => true,
+                    ],
                 ],
+                // Miniserie B: Superpoderes diarios (3 folios seguidos)
                 [
-                    'theme' => 'geme',
-                    'tag' => 'GEME ERP · PUNTO DE VENTA INTELIGENTE',
-                    'title' => 'Adiós a la calculadora: tasa BCV automática en tu caja',
-                    'body' => "GEME sincroniza la tasa oficial del BCV automáticamente, cobra en USD y Bolívares al segundo y valida el RIF con el Módulo 11 del SENIAT.\n\nCaja por turno, notas de entrega y control real de stock.",
-                    'cta' => 'Ideal para tiendas, bodegas, ferreterías y emprendedores · Consulta hoy',
-                    'image' => $art['geme'],
+                    [
+                        'theme' => 'geme',
+                        'tag' => 'GEME ERP · PUNTO DE VENTA',
+                        'step_badge' => '1 / 3',
+                        'title' => 'Adiós calculadora: tasa BCV automática',
+                        'body' => "Cobra en USD y Bolívares al instante.\n\nValida RIF (Módulo 11 SENIAT) y cierra caja por turno.",
+                        'cta' => 'Siguiente: escanea facturas con IA →',
+                        'image' => $art['geme'],
+                        'continue_group' => false,
+                    ],
+                    [
+                        'theme' => 'geme',
+                        'tag' => 'GEME ERP · CON IA INTEGRADA',
+                        'step_badge' => '2 / 3',
+                        'title' => 'Toma una foto a la factura… ¡y listo!',
+                        'body' => "La lectura OCR/IA carga productos, costos y cuentas por pagar.\n\nAhorra horas de teclado cada semana.",
+                        'cta' => 'Siguiente: vende también 24/7 →',
+                        'image' => $art['ai_wonder'],
+                        'continue_group' => true,
+                    ],
+                    [
+                        'theme' => 'geme',
+                        'tag' => 'GEME ERP · VENTAS 24/7',
+                        'step_badge' => '3 / 3',
+                        'title' => 'Tu catálogo web, WhatsApp y Smart TV',
+                        'body' => "Recibe pedidos y Pago Móvil sin comisiones.\n\n¡Esta misma pantalla TV corre en GEME!",
+                        'cta' => 'Pide una demo de 3 minutos con nuestro vendedor',
+                        'image' => $art['geme'],
+                        'continue_group' => true,
+                    ],
                 ],
+                // Miniserie C: Cumplimiento SENIAT sin sustos (2 folios seguidos)
                 [
-                    'theme' => 'geme',
-                    'tag' => 'GEME ERP · INTELIGENCIA ARTIFICIAL APLICADA',
-                    'title' => 'Toma una foto a la factura del proveedor… ¡y listo!',
-                    'body' => "Con la lectura inteligente OCR/IA de GEME, una foto o PDF de tu factura de compra se convierte automáticamente en productos, costos y cuentas por pagar.\n\nAprende tus productos y evita errores de teclado.",
-                    'cta' => 'Ahorra horas cada semana en tu negocio · Pide una demo de GEME aquí',
-                    'image' => $art['ai_wonder'],
-                ],
-                [
-                    'theme' => 'geme',
-                    'tag' => 'GEME ERP · CUMPLIMIENTO SENIAT',
-                    'title' => 'Libros fiscales e inventario listos ante inspecciones',
-                    'body' => "GEME genera Libro Electrónico de Compras y Ventas en Bs. (XML), Libro de Inventario Art. 177 RLISR, Notas de Crédito con cadena criptográfica SHA-256 y reporte PDF de contingencias.",
-                    'cta' => 'Ordena y formaliza tu PYME sin estrés · Pregunta al vendedor por GEME',
-                    'image' => $art['geme'],
-                ],
-                [
-                    'theme' => 'geme',
-                    'tag' => 'GEME ERP · TU TIENDA ONLINE 24/7',
-                    'title' => 'Tu catálogo web, WhatsApp Business y Pantalla TV en 1 clic',
-                    'body' => "Con GEME publicas tu tienda online propia, sincronizas tu catálogo con WhatsApp Business, recibes comprobantes de Pago Móvil y muestras tus productos en tu Smart TV sin comisiones por venta.",
-                    'cta' => 'Esta pantalla también corre en GEME · Solicita tu demo en 3 minutos',
-                    'image' => $art['geme'],
+                    [
+                        'theme' => 'geme',
+                        'tag' => 'GEME ERP · LIBROS SENIAT',
+                        'step_badge' => '1 / 2',
+                        'title' => 'Libros fiscales listos en minutos',
+                        'body' => "Libro de Compras y Ventas en Bs. (XML) + Inventario Art. 177 RLISR.\n\nTodo ordenado para ti y tu contador.",
+                        'cta' => 'Siguiente: seguridad inalterable →',
+                        'image' => $art['geme'],
+                        'continue_group' => false,
+                    ],
+                    [
+                        'theme' => 'geme',
+                        'tag' => 'GEME ERP · RESPALDO TOTAL',
+                        'step_badge' => '2 / 2',
+                        'title' => 'Seguridad SHA-256 y contingencias',
+                        'body' => "Notas de Crédito sin borrado, firma SHA-256 y reporte PDF de contingencias.",
+                        'cta' => 'Prepárate antes del 18 de abril · Pregunta por GEME',
+                        'image' => $art['geme'],
+                        'continue_group' => true,
+                    ],
                 ],
             ];
         }
 
-        // 4. Naturaleza y cultura de la zona (banco amplio que rota cada día!)
+        // 4. Naturaleza y cultura de la zona (textos cortos y grandes para TV 32")
         if (in_array('zone', $topics, true) && $zone !== 'none') {
             $zoneCards = $this->zoneCards($zone, $art);
-            $pools['zone'] = $this->rotateArray($zoneCards, $daySeed % max(1, count($zoneCards)));
+            $pools['zone'] = array_map(fn ($c) => [$c], $this->rotateArray($zoneCards, $daySeed % max(1, count($zoneCards))));
         }
 
-        // 5. Humor tech (rota cada día!)
+        // 5. Humor tech (cortos, directos y fáciles de leer en 4 segundos)
         if (in_array('humor', $topics, true)) {
             $humorCards = [
                 [
                     'theme' => 'humor',
-                    'tag' => 'PAUSA PARA SONREÍR · HUMOR TECH',
-                    'title' => 'El 1% de batería más largo de la historia',
-                    'body' => "Tu teléfono baja del 100% al 10% en un abrir y cerrar de ojos…\n\nPero ese último 1% mientras corres buscando un cargador aguanta como si llevara un reactor nuclear por dentro.",
-                    'cta' => '¿Te ha pasado? Tenemos cargadores rápidos y Powerbanks bajo pedido',
+                    'tag' => 'PAUSA PARA SONREÍR',
+                    'title' => 'El 1% de batería eterno',
+                    'body' => "Del 100% al 10% vuela…\n\nPero el último 1% buscando cargador dura como un reactor nuclear.",
+                    'cta' => 'Tenemos Powerbanks y cargadores rápidos bajo pedido',
                     'image' => $art['humor_battery'],
                 ],
                 [
                     'theme' => 'humor',
-                    'tag' => 'PAUSA PARA SONREÍR · HUMOR TECH',
-                    'title' => 'Física avanzada dentro de tu bolsillo',
-                    'body' => "Guardas unos audífonos con cable apenas 5 segundos en el bolsillo…\n\nY salen atados con un nudo tan complejo que ni un marinero con 30 años de experiencia logra desatar.",
-                    'cta' => 'Libérate de los nudos: pregunta por nuestros audífonos inalámbricos',
+                    'tag' => 'PAUSA PARA SONREÍR',
+                    'title' => 'Física cuántica en tu bolsillo',
+                    'body' => "5 segundos en el bolsillo y tus audífonos de cable arman un nudo que ni un marinero desata.",
+                    'cta' => 'Libérate: pregunta por nuestros audífonos inalámbricos',
                     'image' => $art['humor_wireless'],
                 ],
                 [
                     'theme' => 'humor',
-                    'tag' => 'PAUSA PARA SONREÍR · HUMOR TECH',
-                    'title' => 'El misterio cuántico del puerto USB',
-                    'body' => "Primer intento: no entra.\nLo volteas: tampoco entra.\nLo vuelves a girar exactamente como estaba al principio: ¡ENTRA!\n\nConfirmado: los puertos USB existen en 4 dimensiones.",
-                    'cta' => 'Por suerte existe el USB-C reversible… y tenemos adaptadores bajo pedido',
+                    'tag' => 'PAUSA PARA SONREÍR',
+                    'title' => 'El misterio del puerto USB',
+                    'body' => "1er intento: no entra.\nLo volteas: tampoco.\nLo vuelves a girar igual: ¡ENTRA!",
+                    'cta' => 'Por suerte existe el USB-C reversible',
                     'image' => $art['humor_battery'],
                 ],
                 [
                     'theme' => 'humor',
-                    'tag' => 'PAUSA PARA SONREÍR · HUMOR TECH',
-                    'title' => 'El secreto oficial de todo técnico',
-                    'body' => "El 90% de los problemas de tecnología se resuelven apagando y volviendo a encender el equipo.\n\nEl otro 10%… era que el enchufe estaba desconectado.",
-                    'cta' => 'Y si eso tampoco funciona, ¡pregunta a nuestro vendedor! Te ayudamos',
+                    'tag' => 'PAUSA PARA SONREÍR',
+                    'title' => 'El secreto de todo técnico',
+                    'body' => "90% se arregla apagando y encendiendo.\n\nEl otro 10%… estaba desconectado.",
+                    'cta' => 'Si eso falla, ¡pregunta a nuestro vendedor!',
                     'image' => $art['humor_battery'],
                 ],
                 [
                     'theme' => 'humor',
-                    'tag' => 'PAUSA PARA SONREÍR · HUMOR TECH',
-                    'title' => 'Cuando se cae el Wi-Fi por 15 segundos…',
-                    'body' => "El ser humano puede pasar horas concentrado en su pantalla…\n\nPero apenas se cae el Wi-Fi 15 segundos, sale a la sala, conversa con su familia y descubre que son personas muy agradables.",
-                    'cta' => '¿Señal débil en tu PC? Pregunta por nuestras antenas Wi-Fi y adaptadores',
+                    'tag' => 'PAUSA PARA SONREÍR',
+                    'title' => '15 segundos sin Wi-Fi…',
+                    'body' => "Se cae el Wi-Fi 15 segundos y de repente sales a la sala y descubres que tu familia cae súper bien.",
+                    'cta' => '¿Señal débil? Tenemos antenas Wi-Fi para PC',
                     'image' => $art['humor_wireless'],
                 ],
                 [
                     'theme' => 'humor',
-                    'tag' => 'PAUSA PARA SONREÍR · HUMOR TECH',
-                    'title' => 'La contraseña que "nunca se me va a olvidar"',
-                    'body' => "Creas una contraseña nueva con mayúsculas, números y símbolos pensando: «esta es facilísima».\n\nDos días después estás haciendo clic en «¿Olvidaste tu contraseña?» por quinta vez.",
-                    'cta' => 'Una sonrisa al día también recarga baterías',
+                    'tag' => 'PAUSA PARA SONREÍR',
+                    'title' => 'La clave "inolvidable"',
+                    'body' => "Creas una clave «facilísima»…\n\nY a los 2 días ya estás pulsando «¿Olvidaste tu contraseña?».",
+                    'cta' => 'Una sonrisa también recarga baterías',
                     'image' => $art['humor_battery'],
                 ],
             ];
-            $pools['humor'] = $this->rotateArray($humorCards, $daySeed % count($humorCards));
+            $pools['humor'] = array_map(fn ($c) => [$c], $this->rotateArray($humorCards, $daySeed % count($humorCards)));
         }
 
-        // 6. Datos sorprendentes de IA y Tecnología (rota cada día!)
+        // 6. Datos sorprendentes de IA y Tecnología (impacto inmediato)
         if (in_array('ia', $topics, true)) {
             $iaCards = [
                 [
                     'theme' => 'ia',
-                    'tag' => 'DATO SORPRENDENTE · IA Y TECNOLOGÍA',
-                    'title' => 'Llevas en el bolsillo más poder que el Apolo 11',
-                    'body' => "El teléfono que cargas hoy en tu mano tiene millones de veces más potencia de cálculo que la computadora que llevó al ser humano a la Luna en 1969.\n\nHoy esa capacidad corre Inteligencia Artificial al instante.",
-                    'cta' => 'El futuro ya no está en el espacio: está en tus manos',
+                    'tag' => 'DATO IA Y TECNOLOGÍA',
+                    'title' => 'Más poder que el Apolo 11',
+                    'body' => "Tu celular tiene millones de veces más potencia que la computadora que llevó al hombre a la Luna en 1969.",
+                    'cta' => 'El futuro ya cabe en tu mano',
                     'image' => $art['ai_wonder'],
                 ],
                 [
                     'theme' => 'ia',
-                    'tag' => 'DATO SORPRENDENTE · IA Y SONIDO',
-                    'title' => 'La IA ya trabaja en silencio dentro de tus audífonos',
-                    'body' => "Los sistemas modernos de cancelación de ruido usan algoritmos inteligentes que analizan el entorno miles de veces por segundo para anular el ruido de la calle y dejar nítida solo tu música o tu voz.",
-                    'cta' => 'Tecnología inteligente disponible hoy en nuestro catálogo',
+                    'tag' => 'DATO IA Y SONIDO',
+                    'title' => 'IA dentro de tus audífonos',
+                    'body' => "La cancelación de ruido analiza el ambiente miles de veces por segundo para dejarte solo la música.",
+                    'cta' => 'Explora nuestros audífonos inalámbricos',
                     'image' => $art['humor_wireless'],
                 ],
                 [
                     'theme' => 'ia',
-                    'tag' => 'DATO SORPRENDENTE · INTELIGENCIA ARTIFICIAL',
-                    'title' => 'Miles de años de lectura en pocas horas',
-                    'body' => "Una red neuronal moderna procesa en horas más textos e imágenes de los que una persona podría leer en varias vidas completas.\n\nHoy ayuda a médicos, agricultores y comercios a tomar mejores decisiones.",
-                    'cta' => 'La IA ya no es solo para grandes empresas: también impulsa PYMEs',
+                    'tag' => 'INTELIGENCIA ARTIFICIAL',
+                    'title' => 'Miles de años de lectura en horas',
+                    'body' => "Una IA moderna aprende en horas más texto del que una persona leería en varias vidas.",
+                    'cta' => 'Hoy la IA también impulsa PYMEs y comercios',
                     'image' => $art['ai_wonder'],
                 ],
                 [
                     'theme' => 'ia',
-                    'tag' => 'DATO SORPRENDENTE · VISIÓN POR COMPUTADORA',
-                    'title' => 'Tu cámara ya entiende lo que ve en menos de un segundo',
-                    'body' => "Hoy la Inteligencia Artificial traduce carteles en tiempo real, identifica plantas y aves en el campo y lee facturas comerciales completas con una sola foto desde el celular.",
-                    'cta' => 'Tecnología práctica que ahorra tiempo todos los días',
+                    'tag' => 'VISIÓN POR COMPUTADORA',
+                    'title' => 'Cámaras que entienden lo que ven',
+                    'body' => "Hoy tu cámara traduce carteles al instante, reconoce aves y lee facturas completas en una foto.",
+                    'cta' => 'Tecnología real que ahorra tiempo',
                     'image' => $art['ai_wonder'],
                 ],
             ];
-            $pools['ia'] = $this->rotateArray($iaCards, $daySeed % count($iaCards));
+            $pools['ia'] = array_map(fn ($c) => [$c], $this->rotateArray($iaCards, $daySeed % count($iaCards)));
         }
 
-        // Intercala las distintas temáticas respetando el peso/frecuencia de cada una (smooth weighted round-robin)
-        // y evitando repetir dos folios de la misma temática seguidos cuando hay otras activas.
+        if (isset($pools['daily'])) {
+            $pools['daily'] = array_map(fn ($c) => [$c], $pools['daily']);
+        }
+
+        // Intercala bloques respetando el peso/frecuencia de cada temática (smooth weighted round-robin).
+        // Las miniseries (ej. GEME 1/3 -> 2/3 -> 3/3) salen juntas con continue_group=true;
+        // nunca se repiten dos bloques independientes del mismo tema seguidos cuando hay otros activos.
         $weights = $config['topic_weights'] ?? self::DEFAULT_TOPIC_WEIGHTS;
         $result = [];
-        $maxCards = 24;
+        $maxBlocks = 16;
 
-        // Avisos personalizados siempre aparecen primero (alta visibilidad)
+        // Avisos personalizados siempre primero
         if (! empty($pools['notice'])) {
             foreach ($pools['notice'] as $card) {
-                $card['flip'] = (count($result) % 2) === 1;
+                $card['flip'] = false;
+                $card['continue_group'] = false;
                 $result[] = $card;
-                if (count($result) >= $maxCards) {
-                    return $result;
-                }
             }
             unset($pools['notice']);
         }
@@ -527,12 +579,12 @@ class TvDisplayService
             $totalWeight += $w;
         }
 
-        // Asegura que "daily" (tema del día) aparezca al menos una vez temprano sin dominar la repetición si solo tiene 1 tarjeta
         $dailyLimit = isset($pools['daily']) ? max(1, (int) ($weights['daily'] ?? 1)) : 0;
         $dailyUsed = 0;
         $lastKey = null;
+        $blocksPicked = 0;
 
-        while (count($result) < $maxCards) {
+        while ($blocksPicked < $maxBlocks) {
             $eligible = array_values(array_filter($activeKeys, function ($k) use ($dailyUsed, $dailyLimit) {
                 return $k !== 'daily' || $dailyUsed < $dailyLimit;
             }));
@@ -544,7 +596,6 @@ class TvDisplayService
                 $currentScore[$k] += $poolWeights[$k];
             }
 
-            // Elegir mayor score acumulado, evitando repetir el tema anterior si hay alternativas
             $candidates = count($eligible) > 1
                 ? array_values(array_filter($eligible, fn ($k) => $k !== $lastKey))
                 : $eligible;
@@ -554,14 +605,19 @@ class TvDisplayService
             $currentScore[$pick] -= $totalWeight;
 
             $pool = $pools[$pick];
-            $card = $pool[$cursors[$pick] % count($pool)];
+            $blockSlides = $pool[$cursors[$pick] % count($pool)];
             $cursors[$pick]++;
             if ($pick === 'daily') {
                 $dailyUsed++;
             }
 
-            $card['flip'] = (count($result) % 2) === 1;
-            $result[] = $card;
+            foreach ($blockSlides as $sIdx => $card) {
+                $card['flip'] = (($blocksPicked + $sIdx) % 2) === 1;
+                $card['continue_group'] = $sIdx > 0;
+                $result[] = $card;
+            }
+
+            $blocksPicked++;
             $lastKey = $pick;
         }
 
@@ -645,70 +701,70 @@ class TvDisplayService
             ];
         }
 
-        // Zuata, La Victoria y Estado Aragua
+        // Zuata, La Victoria y Estado Aragua (textos breves y de alto impacto para Smart TV 32")
         return [
             [
                 'theme' => 'zuata',
-                'tag' => 'NATURALEZA SORPRENDENTE · ZUATA, ARAGUA',
-                'title' => '¿Sabías que Zuata nació sobre un "Ojo de Agua"?',
-                'body' => "El Embalse de Zuata (culminado en los años 40) abarca ~800 hectáreas y fue diseñado para almacenar 40 millones de m³ de agua.\n\nSu laguna natural original sorprendió tanto a los primeros exploradores que la llamaron \"Ojo de Agua\".",
-                'cta' => 'Orgullo natural de Zuata · Municipio José Félix Ribas, Aragua',
+                'tag' => 'ZUATA · ARAGUA',
+                'title' => 'El "Ojo de Agua" de Zuata',
+                'body' => "El Embalse de Zuata (~800 hectáreas, 40 millones de m³) nació sobre una laguna llamada \"Ojo de Agua\".",
+                'cta' => 'Orgullo natural · Municipio José Félix Ribas',
                 'image' => $art['zuata_embalse'],
             ],
             [
                 'theme' => 'zuata',
-                'tag' => 'NATURALEZA SORPRENDENTE · ZUATA, ARAGUA',
-                'title' => 'Un santuario de aves a minutos de casa',
-                'body' => "El Embalse de Zuata y los valles aragüeños son refugio del Martín Pescador Grande, la Jacana, garzas blancas, patos güiriris, azulejos y nuestro Turpial.\n\nUn humedal vivo en el corazón de Aragua.",
-                'cta' => 'Cuidemos la fauna y los paisajes de nuestra Parroquia Zuata',
+                'tag' => 'FAUNA DE ZUATA',
+                'title' => 'Santuario de aves cerca de casa',
+                'body' => "El Embalse de Zuata alberga al Martín Pescador Grande, la Jacana, garzas, azulejos y nuestro Turpial.",
+                'cta' => 'Cuidemos la vida silvestre de Zuata',
                 'image' => $art['zuata_fauna'],
             ],
             [
                 'theme' => 'zuata',
-                'tag' => 'HISTORIA Y NATURALEZA · ZUATA, ARAGUA',
-                'title' => 'Petroglifos ancestrales en nuestras montañas',
-                'body' => "Las serranías que rodean los valles de Zuata resguardan petroglifos indígenas prehispánicos y antiguos tramos del histórico Camino Real hacia Caracas.\n\nSiglos de historia natural y humana abrazan nuestro valle.",
-                'cta' => 'Parroquia Zuata · Patrimonio histórico de los Valles de Aragua',
+                'tag' => 'HISTORIA DE ZUATA',
+                'title' => 'Petroglifos en nuestras montañas',
+                'body' => "Las serranías de Zuata resguardan petroglifos indígenas y rutas del histórico Camino Real hacia Caracas.",
+                'cta' => 'Siglos de historia viva en los Valles de Aragua',
                 'image' => $art['zuata_embalse'],
             ],
             [
                 'theme' => 'zuata',
-                'tag' => 'CULTURA Y COSECHA · ZUATA, ARAGUA',
-                'title' => 'A 520 metros de altura: tierra fértil y Baile de La Llora',
-                'body' => "Los suelos aluviales de Zuata alimentan cosechas de mango, ají dulce, tomate y pimentón entre bosques secos y selvas de galería.\n\nY cada 2 de noviembre brilla aquí una joya folclórica: el Baile de La Llora.",
-                'cta' => 'Zuata, Aragua · Naturaleza, cosecha y tradición que nos une',
+                'tag' => 'CULTURA DE ZUATA',
+                'title' => 'Tierra fértil y Baile de La Llora',
+                'body' => "A 520 m de altura crecen mangos, ají dulce y tomates.\n\nCada 2 de noviembre brilla aquí el Baile de La Llora.",
+                'cta' => 'Naturaleza, cosecha y tradición aragüeña',
                 'image' => $art['zuata_fauna'],
             ],
             [
                 'theme' => 'zuata',
-                'tag' => 'ORGULLO DE ARAGUA · HENRI PITTIER',
-                'title' => 'Aragua alberga el primer Parque Nacional de Venezuela',
-                'body' => "Creado en 1937, el Parque Nacional Henri Pittier protege selvas nubladas y costas caribeñas, y concentra más de 580 especies de aves — ¡más del 40% de todas las aves del país!",
-                'cta' => 'El Paso de Portachuelo en Aragua es ruta migratoria famosa en el mundo',
+                'tag' => 'ARAGUA · HENRI PITTIER',
+                'title' => 'El 1er Parque Nacional del país',
+                'body' => "Creado en 1937 en Aragua, Henri Pittier concentra más de 580 especies de aves — ¡más del 40% de Venezuela!",
+                'cta' => 'Paso de Portachuelo: ruta famosa en el mundo',
                 'image' => $art['zuata_fauna'],
             ],
             [
                 'theme' => 'zuata',
-                'tag' => 'CULTURA DE NUESTRA ZONA · LA VICTORIA',
-                'title' => 'Valles de Aragua: tierra de historia y cacao de clase mundial',
-                'body' => "Desde la histórica Batalla de La Victoria (1814) hasta las montañas de la Colonia Tovar y el famoso cacao de Chuao en la costa aragüeña: vivimos en uno de los estados más diversos de Venezuela.",
-                'cta' => 'Aragua lo tiene todo: valle, montaña, historia y costa',
+                'tag' => 'VALLES DE ARAGUA',
+                'title' => 'Valle, montaña, historia y costa',
+                'body' => "De La Victoria (1814) a la Colonia Tovar y el cacao de Chuao: vivimos en uno de los estados más diversos.",
+                'cta' => 'Orgullo de nuestra tierra aragüeña',
                 'image' => $art['zuata_embalse'],
             ],
             [
                 'theme' => 'zuata',
-                'tag' => 'NATURALEZA DE ARAGUA · FLORA',
-                'title' => 'El Araguaney y el Samán: gigantes de nuestros valles',
-                'body' => "Cuando llega el fin de la sequía, las laderas de Aragua se tiñen del amarillo intenso del Araguaney, mientras la sombra de los samanes ha acompañado por siglos a los pueblos del valle.",
-                'cta' => 'Naturaleza viva en el Municipio José Félix Ribas, Aragua',
+                'tag' => 'FLORA DE ARAGUA',
+                'title' => 'Oro de Araguaney y sombra de Samán',
+                'body' => "Al acabar la sequía, el Araguaney pinta de amarillo nuestros cerros y los samanes abrazan el valle.",
+                'cta' => 'Naturaleza viva en José Félix Ribas',
                 'image' => $art['zuata_embalse'],
             ],
             [
                 'theme' => 'zuata',
-                'tag' => 'GEOGRAFÍA DE ZUATA · AGUA Y VIDA',
-                'title' => 'De la quebrada de Zuata a la cuenca del Lago de Valencia',
-                'body' => "Las aguas de Zuata se conectan con el sistema del río Aragua, alimentando la gran cuenca endorreica del Lago de Valencia y dando vida a cientos de hectáreas agrícolas de nuestra región.",
-                'cta' => 'Cuidar nuestras quebradas es cuidar el futuro de Zuata',
+                'tag' => 'AGUA Y VIDA · ZUATA',
+                'title' => 'De Zuata al Lago de Valencia',
+                'body' => "La quebrada de Zuata alimenta al río Aragua y riega cientos de hectáreas fértiles de nuestra región.",
+                'cta' => 'Cuidar nuestras quebradas es cuidar el futuro',
                 'image' => $art['zuata_embalse'],
             ],
         ];
