@@ -6,315 +6,424 @@
 <meta name="robots" content="noindex, nofollow">
 <title>{{ $initialPayload['config']['title'] ?? 'Pantalla Smart TV' }} — GEME</title>
 <style>
-  :root {
-    --bg-1: #070d1a;
-    --bg-2: #0f1b33;
-    --surface: rgba(17, 29, 54, 0.88);
-    --surface-border: rgba(94, 162, 255, 0.24);
-    --cyan: #22d3ee;
-    --amber: #f59e0b;
-    --amber-bg: rgba(245, 158, 11, 0.16);
-    --green: #10b981;
-    --text: #f8fafc;
-    --muted: #94a3b8;
-  }
-
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     width: 100%; height: 100%;
     overflow: hidden;
-    background: radial-gradient(circle at 15% 10%, #162a52 0%, var(--bg-2) 45%, var(--bg-1) 100%);
-    color: var(--text);
-    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+    background: #0b1426;
+    background: radial-gradient(circle at 15% 10%, #162a52 0%, #0f1b33 45%, #070d1a 100%);
+    color: #f8fafc;
+    font-family: 'Segoe UI', Roboto, Arial, Helvetica, sans-serif;
+    -webkit-user-select: none;
     user-select: none;
   }
   body.cursor-hidden { cursor: none; }
 
-  .app { display: flex; flex-direction: column; width: 100vw; height: 100vh; position: relative; }
+  .app {
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    width: 100%; height: 100%;
+    width: 100vw; height: 100vh;
+    position: relative;
+  }
 
   /* Top bar */
   .topbar {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 1.3vh 2.4vw;
-    background: rgba(7, 13, 26, 0.82);
-    border-bottom: 1px solid var(--surface-border);
-    gap: 1.2vw;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: space-between; justify-content: space-between;
+    padding: 1.3vh 2.2vw;
+    background: rgba(7, 13, 26, 0.88);
+    border-bottom: 1px solid rgba(94, 162, 255, 0.28);
     z-index: 10;
+    -webkit-flex-shrink: 0; flex-shrink: 0;
   }
-  .brand { display: flex; align-items: center; gap: 0.9vw; min-width: 0; }
+  .brand {
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    min-width: 0;
+  }
   .brand-logo {
-    width: 5vh; height: 5vh; border-radius: 50%; object-fit: cover;
-    border: 2px solid var(--cyan); background: #fff; flex-shrink: 0;
+    width: 44px; height: 44px;
+    width: 5.2vh; height: 5.2vh;
+    border-radius: 50%; object-fit: cover;
+    border: 2px solid #22d3ee; background: #fff;
+    margin-right: 12px;
+    -webkit-flex-shrink: 0; flex-shrink: 0;
   }
   .brand-title {
-    font-size: clamp(14px, 2.2vh, 30px); font-weight: 800; line-height: 1.05;
+    font-size: 19px; font-size: 2.3vh;
+    font-weight: 800; line-height: 1.08;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 24vw;
   }
   .brand-sub {
-    font-size: clamp(10px, 1.35vh, 18px); color: var(--cyan); font-weight: 700;
+    font-size: 12px; font-size: 1.4vh;
+    color: #22d3ee; font-weight: 700;
     letter-spacing: 0.05em; text-transform: uppercase;
   }
 
-  .top-center { flex: 1; display: flex; justify-content: center; min-width: 0; }
+  .top-center {
+    -webkit-flex: 1; flex: 1;
+    display: -webkit-flex; display: flex;
+    -webkit-justify-content: center; justify-content: center;
+    min-width: 0; padding: 0 12px;
+  }
   .cat-pill {
-    background: linear-gradient(135deg, rgba(34,211,238,0.2), rgba(59,130,246,0.2));
-    border: 1px solid rgba(34,211,238,0.55); color: #e0f2fe;
-    padding: 0.7vh 1.6vw; border-radius: 999px;
-    font-size: clamp(13px, 2.1vh, 28px); font-weight: 800;
+    background: rgba(34, 211, 238, 0.18);
+    border: 1px solid rgba(34, 211, 238, 0.55); color: #e0f2fe;
+    padding: 6px 18px; border-radius: 999px;
+    font-size: 18px; font-size: 2.1vh; font-weight: 800;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 38vw;
   }
 
-  .top-right { display: flex; align-items: center; gap: 0.8vw; white-space: nowrap; }
-  .info-chip {
-    background: rgba(15, 27, 51, 0.9);
-    border: 1px solid rgba(148, 163, 184, 0.3);
-    color: #e2e8f0;
-    padding: 0.6vh 0.9vw; border-radius: 999px;
-    font-size: clamp(11px, 1.6vh, 20px); font-weight: 700;
+  .top-right {
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    white-space: nowrap;
   }
-  .info-chip.bcv { border-color: rgba(245, 158, 11, 0.55); color: #fde68a; background: rgba(245, 158, 11, 0.14); }
-  .info-chip.weather { border-color: rgba(34, 211, 238, 0.45); color: #bae6fd; }
+  .info-chip {
+    background: rgba(15, 27, 51, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #e2e8f0;
+    padding: 5px 11px; border-radius: 999px;
+    font-size: 14px; font-size: 1.65vh; font-weight: 700;
+    margin-left: 8px;
+  }
+  .info-chip.bcv { border-color: rgba(245, 158, 11, 0.6); color: #fde68a; background: rgba(245, 158, 11, 0.16); }
+  .info-chip.weather { border-color: rgba(34, 211, 238, 0.5); color: #bae6fd; }
   .slide-counter {
-    font-size: clamp(11px, 1.65vh, 21px); color: var(--muted); font-weight: 700;
-    font-variant-numeric: tabular-nums; min-width: 6ch; text-align: right;
+    font-size: 14px; font-size: 1.7vh; color: #94a3b8; font-weight: 700;
+    min-width: 56px; text-align: right; margin-left: 10px;
   }
 
   /* Stage */
   .stage {
-    flex: 1; display: flex; align-items: center; justify-content: center;
-    padding: 2.2vh 2.4vw 2.8vh; position: relative; overflow: hidden;
+    -webkit-flex: 1; flex: 1;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    padding: 2vh 2.2vw 2.4vh;
+    position: relative; overflow: hidden; min-height: 0;
   }
   .slide {
-    width: 100%; height: 100%; display: flex; align-items: stretch; justify-content: center;
-    animation: fadeSlide 0.5s ease-out;
-  }
-  @keyframes fadeSlide {
-    from { opacity: 0; transform: translateY(8px) scale(0.994); }
-    to   { opacity: 1; transform: translateY(0) scale(1); }
+    width: 100%; height: 100%;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: stretch; align-items: stretch;
+    -webkit-justify-content: center; justify-content: center;
   }
 
   /* Cover */
   .cover-slide {
     width: 100%; height: 100%;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    text-align: center; gap: 2.4vh;
-    background: radial-gradient(circle at 50% 35%, rgba(34,211,238,0.14), rgba(15,27,51,0.55) 60%, transparent 100%);
-    border: 1px solid var(--surface-border); border-radius: 26px; padding: 3.5vh 4vw;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    text-align: center;
+    background: rgba(15, 27, 51, 0.72);
+    border: 1px solid rgba(94, 162, 255, 0.3);
+    border-radius: 24px; padding: 3vh 4vw;
   }
   .cover-logo {
-    width: 14vh; height: 14vh; border-radius: 50%; object-fit: cover;
-    border: 4px solid var(--cyan); box-shadow: 0 0 36px rgba(34,211,238,0.35); background: #fff;
+    width: 100px; height: 100px;
+    width: 13vh; height: 13vh;
+    border-radius: 50%; object-fit: cover;
+    border: 4px solid #22d3ee; background: #fff;
+    margin-bottom: 1.8vh;
   }
-  .cover-kicker { color: var(--cyan); font-size: clamp(14px, 2.2vh, 28px); font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; }
+  .cover-kicker {
+    color: #22d3ee; font-size: 18px; font-size: 2.2vh;
+    font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
+    margin-bottom: 1vh;
+  }
   .cover-title {
-    font-size: clamp(32px, 7.2vh, 92px); font-weight: 900; line-height: 1.05;
-    background: linear-gradient(90deg, #ffffff 0%, #bae6fd 55%, #22d3ee 100%);
-    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    font-size: 48px; font-size: 7vh; font-weight: 900; line-height: 1.06;
+    color: #ffffff; margin-bottom: 1.5vh;
   }
-  .cover-sub { font-size: clamp(16px, 2.7vh, 34px); color: #cbd5e1; max-width: 72vw; line-height: 1.35; }
-  .cover-stats { display: flex; flex-wrap: wrap; gap: 1.2vw; justify-content: center; }
+  .cover-sub {
+    font-size: 20px; font-size: 2.6vh; color: #cbd5e1;
+    max-width: 74vw; line-height: 1.35; margin-bottom: 2.2vh;
+  }
+  .cover-stats {
+    display: -webkit-flex; display: flex;
+    -webkit-flex-wrap: wrap; flex-wrap: wrap;
+    -webkit-justify-content: center; justify-content: center;
+    margin-bottom: 2.2vh;
+  }
   .stat-chip {
-    background: rgba(15, 27, 51, 0.9); border: 1px solid var(--surface-border);
-    padding: 1.1vh 1.8vw; border-radius: 16px; font-size: clamp(14px, 2.2vh, 28px); font-weight: 700;
+    background: rgba(10, 20, 40, 0.92); border: 1px solid rgba(94, 162, 255, 0.3);
+    padding: 1vh 1.8vw; border-radius: 14px;
+    font-size: 18px; font-size: 2.2vh; font-weight: 700;
+    margin: 5px 8px;
   }
-  .stat-chip strong { color: var(--cyan); }
+  .stat-chip strong { color: #22d3ee; }
   .cover-cta {
-    background: linear-gradient(135deg, rgba(245,158,11,0.22), rgba(234,88,12,0.18));
-    border: 2px solid rgba(245,158,11,0.7); color: #fef3c7;
-    padding: 1.4vh 2.6vw; border-radius: 16px; font-size: clamp(16px, 2.5vh, 32px); font-weight: 800;
+    background: rgba(245, 158, 11, 0.2);
+    border: 2px solid rgba(245, 158, 11, 0.75); color: #fef3c7;
+    padding: 1.3vh 2.5vw; border-radius: 14px;
+    font-size: 20px; font-size: 2.5vh; font-weight: 800;
+    margin-bottom: 1.6vh;
   }
-  .cover-url { font-size: clamp(15px, 2.2vh, 28px); color: var(--cyan); font-weight: 700; }
+  .cover-url { font-size: 18px; font-size: 2.2vh; color: #22d3ee; font-weight: 700; }
 
-  /* 3-card Grid */
-  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2vw; width: 100%; height: 100%; }
-  .grid-3.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 72vw; margin: 0 auto; }
-  .grid-3.cols-1 { grid-template-columns: minmax(0, 1fr); max-width: 44vw; margin: 0 auto; }
-
+  /* 3-card Row (Flexbox compatible with ALL Smart TV browsers) */
+  .grid-3 {
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: row; flex-direction: row;
+    -webkit-justify-content: center; justify-content: center;
+    -webkit-align-items: stretch; align-items: stretch;
+    width: 100%; height: 100%;
+  }
   .card {
-    background: var(--surface); border: 1px solid var(--surface-border);
-    border-radius: 24px; overflow: hidden; display: flex; flex-direction: column;
-    box-shadow: 0 16px 40px rgba(0,0,0,0.42); min-height: 0;
+    -webkit-flex: 1 1 0; flex: 1 1 0;
+    max-width: 32%;
+    margin: 0 0.85vw;
+    background: rgba(17, 29, 54, 0.92);
+    border: 1px solid rgba(94, 162, 255, 0.28);
+    border-radius: 22px; overflow: hidden;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.42);
+    min-height: 0; min-width: 0;
   }
+  .grid-3.cols-2 .card { max-width: 44%; }
+  .grid-3.cols-1 .card { max-width: 50%; }
+
   .card-img-stage {
-    background: #fff; flex: 1 1 54%; min-height: 0;
-    display: flex; align-items: center; justify-content: center; padding: 1.8vh 1.4vw; position: relative;
+    background: #ffffff;
+    -webkit-flex: 1 1 56%; flex: 1 1 56%;
+    min-height: 0;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    padding: 1.6vh 1.2vw; position: relative;
+    overflow: hidden;
   }
-  .card-img-stage img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+  .card-img-stage img {
+    max-width: 100%; max-height: 100%;
+    width: auto; height: auto;
+    object-fit: contain; display: block;
+  }
   .sku-tag {
-    position: absolute; top: 1.1vh; left: 0.9vw;
-    background: rgba(15,23,42,0.85); color: #e2e8f0;
-    font-size: clamp(10px, 1.4vh, 18px); font-weight: 700;
-    padding: 0.35vh 0.7vw; border-radius: 8px;
+    position: absolute; top: 10px; left: 10px;
+    background: rgba(15, 23, 42, 0.86); color: #e2e8f0;
+    font-size: 12px; font-size: 1.45vh; font-weight: 700;
+    padding: 4px 8px; border-radius: 7px;
   }
-  .card-body { flex: 0 0 auto; padding: 1.8vh 1.6vw 2vh; display: flex; flex-direction: column; gap: 1vh; }
+  .card-body {
+    -webkit-flex: 0 0 auto; flex: 0 0 auto;
+    padding: 1.6vh 1.4vw 1.8vh;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+  }
   .card-cat {
-    color: var(--cyan); font-size: clamp(11px, 1.55vh, 20px); font-weight: 800;
-    text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: #22d3ee; font-size: 13px; font-size: 1.55vh; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 0.05em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    margin-bottom: 4px;
   }
   .card-title {
-    font-size: clamp(16px, 2.5vh, 32px); font-weight: 800; line-height: 1.2; color: #fff;
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.4em;
+    font-size: 19px; font-size: 2.45vh; font-weight: 800; line-height: 1.22; color: #fff;
+    overflow: hidden; height: 2.5em; margin-bottom: 1vh;
   }
   .card-footer {
-    display: flex; align-items: center; justify-content: space-between; gap: 0.8vw;
-    padding-top: 0.8vh; border-top: 1px solid rgba(148,163,184,0.18);
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: space-between; justify-content: space-between;
+    padding-top: 0.9vh; border-top: 1px solid rgba(148,163,184,0.2);
   }
-  .price-wrap { display: flex; flex-direction: column; }
-  .price { font-size: clamp(22px, 3.8vh, 48px); font-weight: 900; color: #fff; line-height: 1.05; font-variant-numeric: tabular-nums; }
-  .price-bs { font-size: clamp(11px, 1.55vh, 20px); color: #94a3b8; font-weight: 700; margin-top: 0.2vh; }
+  .price-wrap { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+  .price { font-size: 28px; font-size: 3.7vh; font-weight: 900; color: #fff; line-height: 1.05; }
+  .price-bs { font-size: 13px; font-size: 1.55vh; color: #94a3b8; font-weight: 700; margin-top: 2px; }
   .price-hidden .price-wrap, .price-hidden .spotlight-price-wrap { display: none; }
 
   .badge {
-    display: inline-flex; align-items: center; padding: 0.65vh 0.9vw; border-radius: 12px;
-    font-size: clamp(11px, 1.5vh, 19px); font-weight: 800; line-height: 1.15; text-align: center;
+    display: inline-block; padding: 6px 10px; border-radius: 10px;
+    font-size: 12px; font-size: 1.5vh; font-weight: 800; line-height: 1.15; text-align: center;
   }
-  .badge-order { background: var(--amber-bg); border: 1px solid rgba(245,158,11,0.65); color: #fde68a; }
-  .badge-stock { background: rgba(16,185,129,0.18); border: 1px solid rgba(16,185,129,0.65); color: #a7f3d0; }
+  .badge-order { background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245,158,11,0.7); color: #fde68a; }
+  .badge-stock { background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(16,185,129,0.7); color: #a7f3d0; }
 
   /* 1-product spotlight */
   .spotlight {
-    display: grid; grid-template-columns: 1.05fr 1fr; gap: 2.8vw;
-    width: 100%; height: 100%; background: var(--surface);
-    border: 1px solid var(--surface-border); border-radius: 28px; overflow: hidden;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: row; flex-direction: row;
+    width: 100%; height: 100%;
+    background: rgba(17, 29, 54, 0.92);
+    border: 1px solid rgba(94, 162, 255, 0.28);
+    border-radius: 26px; overflow: hidden;
   }
-  .spotlight-img { background: #fff; display: flex; align-items: center; justify-content: center; padding: 3.5vh 2.5vw; position: relative; }
+  .spotlight-img {
+    width: 50%; background: #fff;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    padding: 3vh 2.5vw; position: relative;
+  }
   .spotlight-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
-  .spotlight-info { padding: 4vh 3vw 4vh 0.5vw; display: flex; flex-direction: column; justify-content: center; gap: 2.2vh; }
-  .spotlight-cat { color: var(--cyan); font-size: clamp(15px, 2.2vh, 28px); font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
-  .spotlight-title { font-size: clamp(26px, 4.8vh, 62px); font-weight: 900; line-height: 1.12; }
-  .spotlight-desc { font-size: clamp(15px, 2.2vh, 28px); color: #cbd5e1; line-height: 1.4; }
-  .spotlight-price { font-size: clamp(34px, 6.8vh, 84px); font-weight: 900; color: var(--cyan); line-height: 1.05; }
-  .spotlight-bs { font-size: clamp(16px, 2.4vh, 30px); color: #fde68a; font-weight: 700; margin-top: 0.4vh; }
+  .spotlight-info {
+    width: 50%; padding: 4vh 3vw;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    -webkit-justify-content: center; justify-content: center;
+  }
+  .spotlight-cat { color: #22d3ee; font-size: 18px; font-size: 2.2vh; font-weight: 800; text-transform: uppercase; margin-bottom: 1.2vh; }
+  .spotlight-title { font-size: 36px; font-size: 4.8vh; font-weight: 900; line-height: 1.12; margin-bottom: 1.8vh; }
+  .spotlight-desc { font-size: 18px; font-size: 2.2vh; color: #cbd5e1; line-height: 1.4; margin-bottom: 2vh; }
+  .spotlight-price { font-size: 50px; font-size: 6.8vh; font-weight: 900; color: #22d3ee; line-height: 1.05; }
+  .spotlight-bs { font-size: 20px; font-size: 2.4vh; color: #fde68a; font-weight: 700; margin-top: 4px; margin-bottom: 2vh; }
 
   /* Interlude card */
   .interlude-card {
-    display: grid; grid-template-columns: 1.04fr 1fr; gap: 2.6vw;
-    width: 100%; height: 100%; border-radius: 28px;
-    border: 2px solid var(--il-accent, #22d3ee); background: var(--il-bg, #0d213b);
-    padding: 3vh 2.5vw; align-items: center; box-shadow: 0 22px 55px rgba(0,0,0,0.52);
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: row; flex-direction: row;
+    -webkit-align-items: center; align-items: center;
+    width: 100%; height: 100%; border-radius: 26px;
+    border: 2px solid #22d3ee; background: #0d213b;
+    padding: 2.8vh 2.4vw;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.52);
   }
-  .interlude-card.flip .il-media { order: 2; }
-  .interlude-card.flip .il-content { order: 1; }
+  .interlude-card.flip { -webkit-flex-direction: row-reverse; flex-direction: row-reverse; }
   .il-media {
-    width: 100%; height: 100%; max-height: 68vh; border-radius: 20px; overflow: hidden;
-    border: 2px solid var(--il-accent, #22d3ee); background: #050b16;
+    width: 49%; height: 100%; max-height: 68vh; border-radius: 18px; overflow: hidden;
+    border: 2px solid #22d3ee; background: #050b16;
+    -webkit-flex-shrink: 0; flex-shrink: 0;
   }
   .il-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .il-content { display: flex; flex-direction: column; justify-content: center; gap: 2vh; padding: 0.5vh 0.6vw; }
-  .il-tag {
-    align-self: flex-start; padding: 0.8vh 1.4vw; border-radius: 999px;
-    font-size: clamp(12px, 1.7vh, 22px); font-weight: 800; letter-spacing: 0.04em;
-    border: 1px solid var(--il-accent, #22d3ee); background: var(--il-tag-bg, #083344); color: #f8fafc;
+  .il-content {
+    width: 51%;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    -webkit-justify-content: center; justify-content: center;
+    padding: 1vh 2.2vw;
   }
-  .il-title { font-size: clamp(24px, 4.5vh, 58px); font-weight: 900; line-height: 1.12; color: #fff; }
-  .il-divider { width: 6.5vw; height: 5px; border-radius: 999px; background: var(--il-accent, #22d3ee); }
-  .il-body { font-size: clamp(16px, 2.45vh, 31px); line-height: 1.4; color: #e2e8f0; white-space: pre-line; }
+  .il-tag {
+    display: inline-block; align-self: flex-start;
+    padding: 7px 16px; border-radius: 999px;
+    font-size: 14px; font-size: 1.7vh; font-weight: 800; letter-spacing: 0.04em;
+    border: 1px solid #22d3ee; background: #083344; color: #f8fafc;
+    margin-bottom: 1.6vh;
+  }
+  .il-title { font-size: 32px; font-size: 4.4vh; font-weight: 900; line-height: 1.12; color: #fff; margin-bottom: 1.4vh; }
+  .il-divider { width: 90px; height: 5px; border-radius: 999px; background: #22d3ee; margin-bottom: 1.6vh; }
+  .il-body { font-size: 19px; font-size: 2.45vh; line-height: 1.4; color: #e2e8f0; white-space: pre-line; margin-bottom: 1.8vh; }
   .il-weather-box {
-    display: inline-flex; align-items: center; gap: 0.8vw; align-self: flex-start;
-    padding: 0.8vh 1.4vw; border-radius: 14px;
-    background: rgba(15,23,42,0.75); border: 1px solid rgba(34,211,238,0.5);
-    font-size: clamp(14px, 2vh, 25px); font-weight: 800; color: #bae6fd;
+    display: inline-block; align-self: flex-start;
+    padding: 7px 15px; border-radius: 12px;
+    background: rgba(15,23,42,0.8); border: 1px solid rgba(34,211,238,0.5);
+    font-size: 16px; font-size: 2vh; font-weight: 800; color: #bae6fd;
+    margin-bottom: 1.6vh;
   }
   .il-cta {
-    margin-top: 0.4vh; padding: 1.3vh 1.6vw; border-radius: 15px;
-    font-size: clamp(14px, 2vh, 25px); font-weight: 800; text-align: center;
-    background: var(--il-cta-bg, #3b270b); border: 1.5px solid var(--il-cta-line, #f59e0b); color: var(--il-cta-fg, #fef3c7);
+    padding: 12px 18px; border-radius: 14px;
+    font-size: 16px; font-size: 2vh; font-weight: 800; text-align: center;
+    background: #3b270b; border: 1.5px solid #f59e0b; color: #fef3c7;
   }
 
   /* Bottom bar + progress */
   .bottombar {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 1vh 2.4vw 1.4vh; background: rgba(7,13,26,0.86);
-    border-top: 1px solid var(--surface-border);
-    font-size: clamp(12px, 1.65vh, 21px); color: #cbd5e1; z-index: 10;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: space-between; justify-content: space-between;
+    padding: 1vh 2.2vw 1.4vh; background: rgba(7,13,26,0.9);
+    border-top: 1px solid rgba(94, 162, 255, 0.24);
+    font-size: 14px; font-size: 1.65vh; color: #cbd5e1; z-index: 10;
+    -webkit-flex-shrink: 0; flex-shrink: 0;
   }
-  .bottom-cta strong { color: #fde68a; }
-  .bottom-url { color: var(--cyan); font-weight: 800; }
+  .bottom-url { color: #22d3ee; font-weight: 800; }
 
-  .progress-track { position: fixed; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(255,255,255,0.1); z-index: 30; }
-  .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), #38bdf8, var(--amber)); }
+  .progress-track { position: fixed; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(255,255,255,0.12); z-index: 30; }
+  .progress-fill { height: 100%; width: 0%; background: #22d3ee; background: linear-gradient(90deg, #22d3ee, #38bdf8, #f59e0b); }
 
   /* Floating auto-hide controls */
   .controls {
-    position: fixed; right: 2vw; bottom: 7.2vh; display: flex; gap: 8px;
+    position: fixed; right: 2vw; bottom: 7.2vh;
+    display: -webkit-flex; display: flex;
     padding: 8px 10px; border-radius: 14px;
     background: rgba(7,13,26,0.92); border: 1px solid rgba(34,211,238,0.45);
-    z-index: 40; transition: opacity 0.35s ease, transform 0.35s ease;
+    z-index: 40; transition: opacity 0.35s ease;
   }
-  .controls.hidden { opacity: 0; pointer-events: none; transform: translateY(10px); }
+  .controls.hidden { opacity: 0; pointer-events: none; }
   .ctrl-btn {
     background: rgba(30,41,59,0.95); color: #f8fafc;
     border: 1px solid rgba(148,163,184,0.35); border-radius: 9px;
     padding: 7px 13px; font-size: 14px; font-weight: 700; cursor: pointer;
+    margin: 0 3px;
   }
-  .ctrl-btn:hover, .ctrl-btn.active { background: var(--cyan); color: #04101f; border-color: var(--cyan); }
+  .ctrl-btn:hover, .ctrl-btn.active { background: #22d3ee; color: #04101f; border-color: #22d3ee; }
 
-  /* Live Mode (Full & L-Bar) */
+  /* Live Mode */
   .live-pill {
-    display: inline-flex; align-items: center; gap: 0.55vw;
-    background: rgba(220, 38, 38, 0.24); border: 1.5px solid #ef4444; color: #fecaca;
-    padding: 0.65vh 1.3vw; border-radius: 999px;
-    font-size: clamp(13px, 2vh, 26px); font-weight: 900; letter-spacing: 0.05em;
+    display: inline-block;
+    background: rgba(220, 38, 38, 0.28); border: 1.5px solid #ef4444; color: #fecaca;
+    padding: 5px 15px; border-radius: 999px;
+    font-size: 16px; font-size: 2vh; font-weight: 900; letter-spacing: 0.04em;
   }
   .live-dot {
-    width: 1.3vh; height: 1.3vh; border-radius: 50%; background: #ef4444;
-    box-shadow: 0 0 12px #ef4444; animation: livePulse 1.2s infinite;
+    display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    background: #ef4444; margin-right: 7px; vertical-align: middle;
   }
-  @keyframes livePulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
 
   .live-stage {
-    width: 100%; height: 100%; display: grid; gap: 1.6vw; min-height: 0;
+    width: 100%; height: 100%;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: row; flex-direction: row;
+    min-height: 0;
   }
-  .live-stage.layout-lbar { grid-template-columns: 3fr 1fr; }
-  .live-stage.layout-fullscreen { grid-template-columns: 1fr; }
-
   .live-player-wrap {
-    position: relative; width: 100%; height: 100%;
-    background: #000; border-radius: 22px; overflow: hidden;
-    border: 2px solid rgba(239, 68, 68, 0.55); box-shadow: 0 20px 50px rgba(0,0,0,0.55);
-    display: flex; align-items: center; justify-content: center;
+    -webkit-flex: 1 1 74%; flex: 1 1 74%;
+    position: relative; height: 100%;
+    background: #000; border-radius: 20px; overflow: hidden;
+    border: 2px solid rgba(239, 68, 68, 0.6);
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
   }
+  .live-stage.layout-fullscreen .live-player-wrap { -webkit-flex: 1 1 100%; flex: 1 1 100%; }
   .live-player-wrap video, .live-player-wrap iframe {
     width: 100%; height: 100%; border: 0; background: #000; object-fit: contain; display: block;
   }
   .live-status-overlay {
-    position: absolute; inset: 0; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 1.6vh;
-    background: rgba(7, 13, 26, 0.86); text-align: center; padding: 3vh 3vw;
+    position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    background: rgba(7, 13, 26, 0.88); text-align: center; padding: 3vh 3vw;
     z-index: 5;
   }
   .live-status-overlay.hidden { display: none; }
   .live-audio-btn {
-    position: absolute; left: 1.4vw; bottom: 1.8vh; z-index: 8;
-    background: rgba(7, 13, 26, 0.88); color: #fff;
-    border: 1.5px solid var(--cyan); border-radius: 999px;
-    padding: 0.9vh 1.4vw; font-size: clamp(13px, 1.8vh, 22px); font-weight: 800;
-    cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    position: absolute; left: 16px; bottom: 16px; z-index: 8;
+    background: rgba(7, 13, 26, 0.9); color: #fff;
+    border: 1.5px solid #22d3ee; border-radius: 999px;
+    padding: 9px 18px; font-size: 16px; font-weight: 800; cursor: pointer;
   }
-  .live-audio-btn.hidden { display: none; }
-
   .live-sidebar {
-    background: var(--surface); border: 1px solid var(--surface-border);
-    border-radius: 22px; overflow: hidden; display: flex; flex-direction: column; min-height: 0;
-    box-shadow: 0 16px 40px rgba(0,0,0,0.42);
+    width: 25%; margin-left: 1.4vw;
+    background: rgba(17, 29, 54, 0.92); border: 1px solid rgba(94, 162, 255, 0.28);
+    border-radius: 20px; overflow: hidden;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    min-height: 0;
   }
   .live-side-head {
-    padding: 1.2vh 1.2vw; background: rgba(7, 13, 26, 0.82);
-    border-bottom: 1px solid var(--surface-border);
-    font-size: clamp(11px, 1.55vh, 19px); font-weight: 800; color: var(--cyan);
-    text-transform: uppercase; letter-spacing: 0.06em; text-align: center;
+    padding: 10px 12px; background: rgba(7, 13, 26, 0.86);
+    border-bottom: 1px solid rgba(94, 162, 255, 0.24);
+    font-size: 13px; font-weight: 800; color: #22d3ee;
+    text-transform: uppercase; text-align: center;
   }
   .live-side-img {
-    background: #fff; flex: 1 1 50%; min-height: 0;
-    display: flex; align-items: center; justify-content: center; padding: 1.4vh 1vw; position: relative;
+    background: #fff; -webkit-flex: 1 1 50%; flex: 1 1 50%; min-height: 0;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    padding: 1.2vh 1vw; position: relative;
   }
   .live-side-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
-  .live-side-body { padding: 1.5vh 1.2vw 1.8vh; display: flex; flex-direction: column; gap: 0.9vh; }
-  .live-side-title {
-    font-size: clamp(14px, 2.05vh, 25px); font-weight: 800; line-height: 1.2; color: #fff;
-    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
-  }
-  .live-side-price { font-size: clamp(20px, 3.3vh, 40px); font-weight: 900; color: var(--cyan); line-height: 1.05; }
+  .live-side-body { padding: 1.4vh 1.2vw 1.6vh; }
+  .live-side-title { font-size: 17px; font-size: 2vh; font-weight: 800; line-height: 1.22; color: #fff; margin: 6px 0 8px; }
+  .live-side-price { font-size: 24px; font-size: 3.1vh; font-weight: 900; color: #22d3ee; line-height: 1.05; margin-bottom: 6px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js" defer></script>
 </head>
@@ -339,7 +448,20 @@
     </div>
   </header>
 
-  <main class="stage" id="stage"></main>
+  <main class="stage" id="stage">
+    <div class="slide">
+      <div class="cover-slide">
+        <img class="cover-logo" src="{{ $initialPayload['logo_url'] }}" alt="Logo">
+        <div class="cover-kicker">{{ $initialPayload['config']['kicker'] }}</div>
+        <h1 class="cover-title">{{ $initialPayload['config']['title'] }}</h1>
+        @if(!empty($initialPayload['config']['subtitle']))
+          <p class="cover-sub">{{ $initialPayload['config']['subtitle'] }}</p>
+        @endif
+        <div class="cover-cta">{{ $initialPayload['config']['footer_cta'] }}</div>
+        <div class="cover-url">{{ $initialPayload['catalog_url'] }}</div>
+      </div>
+    </div>
+  </main>
 
   <footer class="bottombar">
     <div class="bottom-cta" id="footerCta">{{ $initialPayload['config']['footer_cta'] }}</div>
@@ -349,612 +471,663 @@
   <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
 
   <div class="controls" id="controls">
-    <button class="ctrl-btn" id="btnPrev" title="Anterior (←)">◀</button>
-    <button class="ctrl-btn active" id="btnPlay" title="Pausar/Reanudar (OK / Espacio)">⏸ Pausa</button>
-    <button class="ctrl-btn" id="btnNext" title="Siguiente (→)">▶</button>
-    <button class="ctrl-btn" id="btnRefresh" title="Actualizar ahora">↻ Sync</button>
-    <button class="ctrl-btn" id="btnFS" title="Pantalla completa (F)">⛶ TV</button>
+    <button type="button" class="ctrl-btn" id="btnPrev" title="Anterior">&#9664;</button>
+    <button type="button" class="ctrl-btn active" id="btnPlay" title="Pausar/Reanudar">&#9208; Pausa</button>
+    <button type="button" class="ctrl-btn" id="btnNext" title="Siguiente">&#9654;</button>
+    <button type="button" class="ctrl-btn" id="btnRefresh" title="Actualizar ahora">&#8635; Sync</button>
+    <button type="button" class="ctrl-btn" id="btnFS" title="Pantalla completa">&#9974; TV</button>
   </div>
 </div>
 
 <script>
-const DATA_URL = @json($dataUrl);
-const CACHE_KEY = 'geme_tv_display_payload_v1';
-const WEATHER_CACHE_KEY = 'geme_tv_weather_v1';
+/* ES5 puro para compatibilidad total con navegadores de Smart TV / Android TV antiguos */
+(function () {
+  var DATA_URL = @json($dataUrl);
+  var CACHE_KEY = 'geme_tv_display_payload_v1';
+  var WEATHER_CACHE_KEY = 'geme_tv_weather_v1';
 
-const THEME_STYLES = {
-  geme:   { accent: '#22d3ee', bg: '#0d213b', tagBg: '#083344', ctaBg: '#3b270b', ctaLine: '#f59e0b', ctaFg: '#fef3c7' },
-  humor:  { accent: '#f59e0b', bg: '#1a1936', tagBg: '#451a03', ctaBg: '#13294b', ctaLine: '#22d3ee', ctaFg: '#e0f2fe' },
-  zuata:  { accent: '#10b981', bg: '#0d2b23', tagBg: '#064e3b', ctaBg: '#0b3b2e', ctaLine: '#34d399', ctaFg: '#ecfdf5' },
-  ia:     { accent: '#38bdf8', bg: '#141b3d', tagBg: '#172554', ctaBg: '#2e1065', ctaLine: '#a855f7', ctaFg: '#f3e8ff' },
-  daily:  { accent: '#38bdf8', bg: '#0f2544', tagBg: '#0c4a6e', ctaBg: '#164e63', ctaLine: '#22d3ee', ctaFg: '#ecfeff' },
-  notice: { accent: '#f43f5e', bg: '#2b1025', tagBg: '#881337', ctaBg: '#451a03', ctaLine: '#f59e0b', ctaFg: '#fef3c7' },
-};
+  var THEME_STYLES = {
+    geme:   { accent: '#22d3ee', bg: '#0d213b', tagBg: '#083344', ctaBg: '#3b270b', ctaLine: '#f59e0b', ctaFg: '#fef3c7' },
+    humor:  { accent: '#f59e0b', bg: '#1a1936', tagBg: '#451a03', ctaBg: '#13294b', ctaLine: '#22d3ee', ctaFg: '#e0f2fe' },
+    zuata:  { accent: '#10b981', bg: '#0d2b23', tagBg: '#064e3b', ctaBg: '#0b3b2e', ctaLine: '#34d399', ctaFg: '#ecfdf5' },
+    ia:     { accent: '#38bdf8', bg: '#141b3d', tagBg: '#172554', ctaBg: '#2e1065', ctaLine: '#a855f7', ctaFg: '#f3e8ff' },
+    daily:  { accent: '#38bdf8', bg: '#0f2544', tagBg: '#0c4a6e', ctaBg: '#164e63', ctaLine: '#22d3ee', ctaFg: '#ecfeff' },
+    notice: { accent: '#f43f5e', bg: '#2b1025', tagBg: '#881337', ctaBg: '#451a03', ctaLine: '#f59e0b', ctaFg: '#fef3c7' }
+  };
 
-let payload = @json($initialPayload);
-try { localStorage.setItem(CACHE_KEY, JSON.stringify(payload)); } catch (_) {}
+  var payload = @json($initialPayload);
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(payload)); } catch (e) {}
 
-let weatherInfo = null;
-let slides = [];
-let idx = 0;
-let playing = true;
-let timer = null;
-let rafId = null;
-let slideStart = 0;
-let hideCtrlTimer = null;
-let pendingPayload = null;
+  var weatherInfo = null;
+  var slides = [];
+  var idx = 0;
+  var playing = true;
+  var timer = null;
+  var progTimer = null;
+  var slideStart = 0;
+  var hideCtrlTimer = null;
+  var pendingPayload = null;
 
-// Live mode state
-let liveActiveKey = null;
-let hlsInstance = null;
-let liveRetryTimer = null;
-let liveSideTimer = null;
-let liveSideIdx = 0;
+  var liveActiveKey = null;
+  var hlsInstance = null;
+  var liveRetryTimer = null;
+  var liveSideTimer = null;
+  var liveSideIdx = 0;
 
-const appEl = document.getElementById('app');
-const stageEl = document.getElementById('stage');
-const topCatEl = document.getElementById('topCat');
-const counterEl = document.getElementById('slideCounter');
-const progressEl = document.getElementById('progressFill');
-const controlsEl = document.getElementById('controls');
-const btnPlay = document.getElementById('btnPlay');
-const weatherChip = document.getElementById('weatherChip');
-const bcvChip = document.getElementById('bcvChip');
-const clockChip = document.getElementById('clockChip');
+  var appEl = document.getElementById('app');
+  var stageEl = document.getElementById('stage');
+  var topCatEl = document.getElementById('topCat');
+  var counterEl = document.getElementById('slideCounter');
+  var progressEl = document.getElementById('progressFill');
+  var controlsEl = document.getElementById('controls');
+  var btnPlay = document.getElementById('btnPlay');
+  var weatherChip = document.getElementById('weatherChip');
+  var bcvChip = document.getElementById('bcvChip');
+  var clockChip = document.getElementById('clockChip');
 
-function esc(str) {
-  return String(str ?? '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
-}
-
-function fmtUsd(val) {
-  return '$' + Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function fmtBs(val) {
-  return 'Bs. ' + Number(val || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function weatherCodeLabel(code) {
-  if (code === 0) return ['☀', 'Despejado'];
-  if (code <= 2) return ['⛅', 'Parcialmente nublado'];
-  if (code === 3) return ['☁', 'Nublado'];
-  if (code <= 48) return ['🌫', 'Neblina'];
-  if (code <= 67) return ['🌧', 'Lluvia'];
-  if (code <= 82) return ['🌦', 'Chubascos'];
-  return ['⛈', 'Tormenta'];
-}
-
-function updateClock() {
-  const now = new Date();
-  clockChip.textContent = now.toLocaleTimeString('es-VE', { hour: 'numeric', minute: '2-digit', hour12: true });
-}
-
-async function fetchWeather() {
-  if (!payload?.weather?.enabled) {
-    weatherChip.style.display = 'none';
-    return;
+  function esc(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/[&<>"']/g, function (s) {
+      if (s === '&') return '&amp;';
+      if (s === '<') return '&lt;';
+      if (s === '>') return '&gt;';
+      if (s === '"') return '&quot;';
+      return '&#39;';
+    });
   }
-  try {
-    const cached = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || 'null');
-    if (cached && (Date.now() - cached.ts) < 25 * 60 * 1000 && cached.label === payload.weather.label) {
-      weatherInfo = cached;
-      renderWeatherChip();
+
+  function fmtNum(val, decSep, thouSep) {
+    var n = Number(val || 0);
+    if (isNaN(n)) n = 0;
+    var parts = n.toFixed(2).split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, thouSep);
+    return parts[0] + decSep + parts[1];
+  }
+
+  function fmtUsd(val) { return '$' + fmtNum(val, '.', ','); }
+  function fmtBs(val) { return 'Bs. ' + fmtNum(val, ',', '.'); }
+
+  function weatherCodeLabel(code) {
+    if (code === 0) return ['\u2600', 'Despejado'];
+    if (code <= 2) return ['\u26C5', 'Parcialmente nublado'];
+    if (code === 3) return ['\u2601', 'Nublado'];
+    if (code <= 48) return ['\uD83C\uDF2B', 'Neblina'];
+    if (code <= 67) return ['\uD83C\uDF27', 'Lluvia'];
+    if (code <= 82) return ['\uD83C\uDF26', 'Chubascos'];
+    return ['\u26C8', 'Tormenta'];
+  }
+
+  function httpGetJson(url, onOk) {
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', url, true);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState === 4 && xhr.status >= 200 && xhr.status < 300) {
+          try {
+            var parsed = JSON.parse(xhr.responseText);
+            onOk(parsed);
+          } catch (e) {}
+        }
+      };
+      xhr.send();
+    } catch (e) {}
+  }
+
+  function updateClock() {
+    var d = new Date();
+    var h = d.getHours();
+    var m = d.getMinutes();
+    var ampm = h >= 12 ? 'p.m.' : 'a.m.';
+    h = h % 12;
+    if (h === 0) h = 12;
+    clockChip.textContent = h + ':' + (m < 10 ? '0' + m : m) + ' ' + ampm;
+  }
+
+  function renderWeatherChip() {
+    if (!weatherInfo || !payload || !payload.weather || !payload.weather.enabled) {
+      weatherChip.style.display = 'none';
       return;
     }
-  } catch (_) {}
-
-  try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(payload.weather.lat)}&longitude=${encodeURIComponent(payload.weather.lon)}&current=temperature_2m,weather_code&timezone=America/Caracas`;
-    const res = await fetch(url, { cache: 'no-store' });
-    if (!res.ok) return;
-    const data = await res.json();
-    const cur = data?.current;
-    if (!cur || typeof cur.temperature_2m !== 'number') return;
-    const [icon, desc] = weatherCodeLabel(Number(cur.weather_code || 0));
-    weatherInfo = {
-      ts: Date.now(),
-      temp: Math.round(cur.temperature_2m),
-      icon,
-      desc,
-      label: payload.weather.label,
-    };
-    try { localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(weatherInfo)); } catch (_) {}
-    renderWeatherChip();
-  } catch (_) {
-    // Sin conexión externa: mantiene el último clima cacheado si existe
+    var shortLabel = String(weatherInfo.label || '').split(',')[0];
+    weatherChip.textContent = weatherInfo.icon + ' ' + weatherInfo.temp + '\u00B0C ' + shortLabel;
+    weatherChip.style.display = '';
   }
-}
 
-function renderWeatherChip() {
-  if (!weatherInfo || !payload?.weather?.enabled) {
-    weatherChip.style.display = 'none';
-    return;
-  }
-  weatherChip.textContent = `${weatherInfo.icon} ${weatherInfo.temp}°C ${weatherInfo.label.split(',')[0]}`;
-  weatherChip.style.display = '';
-}
-
-function applyHeaderAndConfig() {
-  const cfg = payload.config || {};
-  document.getElementById('brandLogo').src = payload.logo_url || '';
-  document.getElementById('brandKicker').textContent = cfg.kicker || 'GEME';
-  document.getElementById('brandDate').textContent = payload.date_label || '';
-  document.getElementById('footerCta').textContent = cfg.footer_cta || '';
-  document.getElementById('footerUrl').textContent = payload.catalog_url || '';
-  appEl.classList.toggle('price-hidden', cfg.show_prices === false);
-
-  if (cfg.show_bcv_bar && payload.bcv_rate) {
-    bcvChip.textContent = `BCV: Bs. ${Number(payload.bcv_rate).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    bcvChip.style.display = '';
-  } else {
-    bcvChip.style.display = 'none';
-  }
-}
-
-function buildSlides() {
-  applyHeaderAndConfig();
-  const cfg = payload.config || {};
-  const products = Array.isArray(payload.products) ? payload.products : [];
-  const interludes = (cfg.interludes_enabled !== false && Array.isArray(payload.interludes)) ? payload.interludes : [];
-  const step = cfg.mode === 1 ? 1 : 3;
-  const every = Math.max(2, Number(cfg.interlude_every) || 7);
-
-  const productSlides = [];
-  const grouped = new Map();
-  for (const p of products) {
-    const key = p.subcategory || 'General';
-    if (!grouped.has(key)) grouped.set(key, []);
-    grouped.get(key).push(p);
-  }
-  for (const [catName, list] of grouped.entries()) {
-    for (let i = 0; i < list.length; i += step) {
-      productSlides.push({ type: step === 1 ? 'single' : 'grid', cat: catName, items: list.slice(i, i + step) });
+  function fetchWeather() {
+    if (!payload || !payload.weather || !payload.weather.enabled) {
+      weatherChip.style.display = 'none';
+      return;
     }
-  }
+    try {
+      var raw = localStorage.getItem(WEATHER_CACHE_KEY);
+      if (raw) {
+        var cached = JSON.parse(raw);
+        if (cached && (Date.now() - cached.ts) < 25 * 60 * 1000 && cached.label === payload.weather.label) {
+          weatherInfo = cached;
+          renderWeatherChip();
+          return;
+        }
+      }
+    } catch (e) {}
 
-  const out = [{
-    type: 'cover',
-    cat: cfg.title || 'Catálogo',
-    count: products.length,
-    cats: grouped.size,
-  }];
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(payload.weather.lat)
+      + '&longitude=' + encodeURIComponent(payload.weather.lon)
+      + '&current=temperature_2m,weather_code&timezone=America/Caracas';
 
-  let ilCursor = 0;
-  // Si hay avisos personalizados o tema del día y pocos productos, garantiza mostrarlos
-  for (let i = 0; i < productSlides.length; i++) {
-    out.push(productSlides[i]);
-    if (interludes.length > 0 && ((i + 1) % every === 0) && i < productSlides.length - 1) {
-      const il = interludes[ilCursor % interludes.length];
-      out.push({ type: 'interlude', cat: il.tag, item: il });
-      ilCursor++;
-    }
-  }
-  if (productSlides.length === 0 && interludes.length > 0) {
-    for (const il of interludes) {
-      out.push({ type: 'interlude', cat: il.tag, item: il });
-    }
-  }
-
-  slides = out;
-  if (idx >= slides.length) idx = 0;
-}
-
-function preloadSlide(slideIndex) {
-  const s = slides[(slideIndex + slides.length) % slides.length];
-  if (!s) return;
-  if (s.type === 'interlude' && s.item?.image) {
-    const im = new Image(); im.src = s.item.image;
-  } else if (s.items) {
-    s.items.forEach(p => { if (p.image) { const im = new Image(); im.src = p.image; } });
-  }
-}
-
-function isLiveOn(p) {
-  return Boolean(p && p.live && p.live.enabled && p.live.embed_url);
-}
-
-function liveSignature(p) {
-  if (!isLiveOn(p)) return '';
-  const l = p.live;
-  return [l.embed_url, l.type, l.layout, l.title, l.subtitle, l.muted ? '1' : '0'].join('|');
-}
-
-function stopLivePlayback() {
-  clearTimeout(liveRetryTimer);
-  clearInterval(liveSideTimer);
-  if (hlsInstance) {
-    try { hlsInstance.destroy(); } catch (_) {}
-    hlsInstance = null;
-  }
-  liveActiveKey = null;
-}
-
-function renderLiveSidebarCard() {
-  const box = document.getElementById('liveSideContent');
-  if (!box) return;
-  const products = Array.isArray(payload.products) ? payload.products : [];
-  if (!products.length) {
-    box.innerHTML = `<div style="padding:2vh 1.2vw;color:#cbd5e1;font-size:16px;">${esc(payload.config?.subtitle || '')}</div>`;
-    return;
-  }
-  const p = products[liveSideIdx % products.length];
-  liveSideIdx = (liveSideIdx + 1) % products.length;
-  const cfg = payload.config || {};
-  const badgeCls = p.in_stock ? 'badge badge-stock' : 'badge badge-order';
-  const badgeTxt = p.in_stock ? 'Disponible en tienda' : 'Bajo pedido · Pregunta';
-  const bsHtml = (cfg.show_prices && cfg.show_bs && p.price_bs) ? `<div class="price-bs">${esc(fmtBs(p.price_bs))}</div>` : '';
-  const priceHtml = cfg.show_prices ? `<div class="live-side-price">${esc(fmtUsd(p.price_usd))}</div>${bsHtml}` : '';
-  box.innerHTML = `
-    <div class="live-side-img">
-      ${p.id ? `<div class="sku-tag">${esc(p.id)}</div>` : ''}
-      <img src="${esc(p.image)}" alt="${esc(p.title)}">
-    </div>
-    <div class="live-side-body">
-      <div class="card-cat">${esc(p.subcategory)}</div>
-      <div class="live-side-title">${esc(p.title)}</div>
-      ${priceHtml}
-      <div class="${badgeCls}" style="align-self:flex-start;">${badgeTxt}</div>
-    </div>`;
-}
-
-function attachHlsStream(videoEl, url, overlayEl, statusTextEl) {
-  clearTimeout(liveRetryTimer);
-  if (hlsInstance) {
-    try { hlsInstance.destroy(); } catch (_) {}
-    hlsInstance = null;
-  }
-
-  const showWaiting = (msg) => {
-    if (statusTextEl) statusTextEl.textContent = msg;
-    if (overlayEl) overlayEl.classList.remove('hidden');
-  };
-  const hideWaiting = () => {
-    if (overlayEl) overlayEl.classList.add('hidden');
-  };
-
-  videoEl.addEventListener('playing', hideWaiting);
-
-  if (window.Hls && window.Hls.isSupported()) {
-    hlsInstance = new window.Hls({
-      lowLatencyMode: true,
-      backBufferLength: 30,
-      liveSyncDurationCount: 2,
-      enableWorker: true,
+    httpGetJson(url, function (data) {
+      var cur = data && data.current ? data.current : null;
+      if (!cur || typeof cur.temperature_2m !== 'number') return;
+      var pair = weatherCodeLabel(Number(cur.weather_code || 0));
+      weatherInfo = {
+        ts: Date.now(),
+        temp: Math.round(cur.temperature_2m),
+        icon: pair[0],
+        desc: pair[1],
+        label: payload.weather.label
+      };
+      try { localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(weatherInfo)); } catch (e) {}
+      renderWeatherChip();
     });
-    hlsInstance.loadSource(url);
-    hlsInstance.attachMedia(videoEl);
-    hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, () => {
-      videoEl.play().catch(() => {});
-    });
-    hlsInstance.on(window.Hls.Events.ERROR, (_, data) => {
-      if (data.fatal) {
-        showWaiting('Conectando señal en vivo… reintentando automáticamente');
-        try { hlsInstance.destroy(); } catch (_) {}
-        hlsInstance = null;
-        liveRetryTimer = setTimeout(() => {
+  }
+
+  function applyHeaderAndConfig() {
+    var cfg = (payload && payload.config) ? payload.config : {};
+    document.getElementById('brandLogo').src = payload.logo_url || '';
+    document.getElementById('brandKicker').textContent = cfg.kicker || 'GEME';
+    document.getElementById('brandDate').textContent = payload.date_label || '';
+    document.getElementById('footerCta').textContent = cfg.footer_cta || '';
+    document.getElementById('footerUrl').textContent = payload.catalog_url || '';
+
+    if (cfg.show_prices === false) {
+      if (appEl.className.indexOf('price-hidden') === -1) appEl.className += ' price-hidden';
+    } else {
+      appEl.className = appEl.className.replace(/\bprice-hidden\b/g, '').trim();
+    }
+
+    if (cfg.show_bcv_bar && payload.bcv_rate) {
+      bcvChip.textContent = 'BCV: ' + fmtBs(payload.bcv_rate);
+      bcvChip.style.display = '';
+    } else {
+      bcvChip.style.display = 'none';
+    }
+  }
+
+  function buildSlides() {
+    applyHeaderAndConfig();
+    var cfg = (payload && payload.config) ? payload.config : {};
+    var products = (payload && payload.products && payload.products.length) ? payload.products : [];
+    var interludes = (cfg.interludes_enabled !== false && payload && payload.interludes && payload.interludes.length) ? payload.interludes : [];
+    var step = cfg.mode === 1 ? 1 : 3;
+    var every = Math.max(2, Number(cfg.interlude_every) || 7);
+
+    var catNames = [];
+    var grouped = {};
+    var i, p, key;
+    for (i = 0; i < products.length; i++) {
+      p = products[i];
+      key = p.subcategory || 'General';
+      if (!grouped[key]) {
+        grouped[key] = [];
+        catNames.push(key);
+      }
+      grouped[key].push(p);
+    }
+
+    var productSlides = [];
+    for (i = 0; i < catNames.length; i++) {
+      var cName = catNames[i];
+      var list = grouped[cName];
+      for (var j = 0; j < list.length; j += step) {
+        productSlides.push({
+          type: step === 1 ? 'single' : 'grid',
+          cat: cName,
+          items: list.slice(j, j + step)
+        });
+      }
+    }
+
+    var out = [{
+      type: 'cover',
+      cat: cfg.title || 'Catálogo',
+      count: products.length,
+      cats: catNames.length
+    }];
+
+    var ilCursor = 0;
+    for (i = 0; i < productSlides.length; i++) {
+      out.push(productSlides[i]);
+      if (interludes.length > 0 && ((i + 1) % every === 0) && i < productSlides.length - 1) {
+        var il = interludes[ilCursor % interludes.length];
+        out.push({ type: 'interlude', cat: il.tag, item: il });
+        ilCursor++;
+      }
+    }
+    if (productSlides.length === 0 && interludes.length > 0) {
+      for (i = 0; i < interludes.length; i++) {
+        out.push({ type: 'interlude', cat: interludes[i].tag, item: interludes[i] });
+      }
+    }
+
+    slides = out;
+    if (idx >= slides.length) idx = 0;
+  }
+
+  function preloadSlide(slideIndex) {
+    if (!slides.length) return;
+    var s = slides[(slideIndex + slides.length) % slides.length];
+    if (!s) return;
+    if (s.type === 'interlude' && s.item && s.item.image) {
+      var im1 = new Image(); im1.src = s.item.image;
+    } else if (s.items) {
+      for (var i = 0; i < s.items.length; i++) {
+        if (s.items[i].image) {
+          var im2 = new Image(); im2.src = s.items[i].image;
+        }
+      }
+    }
+  }
+
+  function isLiveOn(p) {
+    return Boolean(p && p.live && p.live.enabled && p.live.embed_url);
+  }
+
+  function liveSignature(p) {
+    if (!isLiveOn(p)) return '';
+    var l = p.live;
+    return [l.embed_url, l.type, l.layout, l.title, l.subtitle, l.muted ? '1' : '0'].join('|');
+  }
+
+  function stopLivePlayback() {
+    clearTimeout(liveRetryTimer);
+    clearInterval(liveSideTimer);
+    if (hlsInstance) {
+      try { hlsInstance.destroy(); } catch (e) {}
+      hlsInstance = null;
+    }
+    liveActiveKey = null;
+  }
+
+  function renderLiveSidebarCard() {
+    var box = document.getElementById('liveSideContent');
+    if (!box) return;
+    var products = (payload && payload.products) ? payload.products : [];
+    if (!products.length) {
+      var sub = (payload && payload.config && payload.config.subtitle) ? payload.config.subtitle : '';
+      box.innerHTML = '<div style="padding:18px;color:#cbd5e1;font-size:16px;">' + esc(sub) + '</div>';
+      return;
+    }
+    var p = products[liveSideIdx % products.length];
+    liveSideIdx = (liveSideIdx + 1) % products.length;
+    var cfg = (payload && payload.config) ? payload.config : {};
+    var badgeCls = p.in_stock ? 'badge badge-stock' : 'badge badge-order';
+    var badgeTxt = p.in_stock ? 'Disponible en tienda' : 'Bajo pedido · Pregunta';
+    var bsHtml = (cfg.show_prices && cfg.show_bs && p.price_bs) ? '<div class="price-bs">' + esc(fmtBs(p.price_bs)) + '</div>' : '';
+    var priceHtml = cfg.show_prices ? '<div class="live-side-price">' + esc(fmtUsd(p.price_usd)) + '</div>' + bsHtml : '';
+    var skuHtml = p.id ? '<div class="sku-tag">' + esc(p.id) + '</div>' : '';
+    box.innerHTML = '<div class="live-side-img">' + skuHtml + '<img src="' + esc(p.image) + '" alt="' + esc(p.title) + '"></div>'
+      + '<div class="live-side-body">'
+      + '<div class="card-cat">' + esc(p.subcategory) + '</div>'
+      + '<div class="live-side-title">' + esc(p.title) + '</div>'
+      + priceHtml
+      + '<div class="' + badgeCls + '">' + badgeTxt + '</div>'
+      + '</div>';
+  }
+
+  function attachHlsStream(videoEl, url, overlayEl, statusTextEl) {
+    clearTimeout(liveRetryTimer);
+    if (hlsInstance) {
+      try { hlsInstance.destroy(); } catch (e) {}
+      hlsInstance = null;
+    }
+
+    function showWaiting(msg) {
+      if (statusTextEl) statusTextEl.textContent = msg;
+      if (overlayEl) overlayEl.className = 'live-status-overlay';
+    }
+    function hideWaiting() {
+      if (overlayEl) overlayEl.className = 'live-status-overlay hidden';
+    }
+
+    videoEl.addEventListener('playing', hideWaiting);
+
+    if (window.Hls && window.Hls.isSupported()) {
+      hlsInstance = new window.Hls({
+        lowLatencyMode: true,
+        backBufferLength: 30,
+        liveSyncDurationCount: 2,
+        enableWorker: true
+      });
+      hlsInstance.loadSource(url);
+      hlsInstance.attachMedia(videoEl);
+      hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, function () {
+        var pr = videoEl.play();
+        if (pr && pr.catch) pr.catch(function () {});
+      });
+      hlsInstance.on(window.Hls.Events.ERROR, function (_, data) {
+        if (data && data.fatal) {
+          showWaiting('Conectando señal en vivo… reintentando automáticamente');
+          try { hlsInstance.destroy(); } catch (e) {}
+          hlsInstance = null;
+          liveRetryTimer = setTimeout(function () {
+            if (isLiveOn(payload)) attachHlsStream(videoEl, url, overlayEl, statusTextEl);
+          }, 4000);
+        }
+      });
+    } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+      videoEl.src = url;
+      var pr2 = videoEl.play();
+      if (pr2 && pr2.catch) pr2.catch(function () {});
+      videoEl.onerror = function () {
+        showWaiting('Esperando señal en vivo… reintentando');
+        liveRetryTimer = setTimeout(function () {
           if (isLiveOn(payload)) attachHlsStream(videoEl, url, overlayEl, statusTextEl);
         }, 4000);
+      };
+    } else {
+      showWaiting('Este navegador no soporta HLS (.m3u8). Usa el enlace WebRTC / iframe.');
+    }
+  }
+
+  function enterLiveMode() {
+    clearTimeout(timer);
+    clearInterval(progTimer);
+    stopLivePlayback();
+    applyHeaderAndConfig();
+
+    var live = payload.live;
+    var cfg = (payload && payload.config) ? payload.config : {};
+    liveActiveKey = liveSignature(payload);
+    progressEl.style.width = '100%';
+    counterEl.textContent = 'LIVE';
+    topCatEl.innerHTML = '<span class="live-pill"><span class="live-dot"></span>EN VIVO · ' + esc(live.title) + '</span>';
+    document.getElementById('footerCta').textContent = live.subtitle || cfg.footer_cta || '';
+
+    var isLbar = live.layout !== 'fullscreen';
+    var sidebarHtml = isLbar
+      ? '<aside class="live-sidebar"><div class="live-side-head">Catálogo en tienda</div><div id="liveSideContent" style="display:flex;flex-direction:column;flex:1;min-height:0;"></div></aside>'
+      : '';
+
+    var mediaHtml;
+    if (live.type === 'iframe') {
+      mediaHtml = '<iframe src="' + esc(live.embed_url) + '" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+    } else {
+      mediaHtml = '<video id="liveVideo" autoplay playsinline ' + (live.muted ? 'muted ' : '') + (live.type === 'video' ? 'loop ' : '') + '></video>'
+        + '<button type="button" class="live-audio-btn" id="liveAudioBtn">' + (live.muted ? '\uD83D\uDD0A Activar audio' : '\uD83D\uDD07 Silenciar') + '</button>'
+        + '<div class="live-status-overlay' + (live.type === 'video' ? ' hidden' : '') + '" id="liveOverlay">'
+        + '<div class="live-pill"><span class="live-dot"></span>EN VIVO</div>'
+        + '<div style="font-size:28px;font-weight:800;margin:14px 0 8px;">' + esc(live.title) + '</div>'
+        + '<div id="liveStatusText" style="font-size:18px;color:#cbd5e1;">Conectando señal en vivo…</div>'
+        + '</div>';
+    }
+
+    stageEl.innerHTML = '<div class="live-stage ' + (isLbar ? 'layout-lbar' : 'layout-fullscreen') + '">'
+      + '<div class="live-player-wrap">' + mediaHtml + '</div>' + sidebarHtml + '</div>';
+
+    if (isLbar) {
+      renderLiveSidebarCard();
+      liveSideTimer = setInterval(renderLiveSidebarCard, 8000);
+    }
+
+    var videoEl = document.getElementById('liveVideo');
+    var audioBtn = document.getElementById('liveAudioBtn');
+    if (videoEl) {
+      if (audioBtn) {
+        audioBtn.addEventListener('click', function () {
+          videoEl.muted = !videoEl.muted;
+          var pr = videoEl.play();
+          if (pr && pr.catch) pr.catch(function () {});
+          audioBtn.textContent = videoEl.muted ? '\uD83D\uDD0A Activar audio' : '\uD83D\uDD07 Silenciar';
+        });
+      }
+      if (live.type === 'hls') {
+        var startHls = function () {
+          attachHlsStream(
+            videoEl,
+            live.embed_url,
+            document.getElementById('liveOverlay'),
+            document.getElementById('liveStatusText')
+          );
+        };
+        if (window.Hls) startHls();
+        else setTimeout(startHls, 600);
+      } else if (live.type === 'video') {
+        videoEl.src = live.embed_url;
+        var pr3 = videoEl.play();
+        if (pr3 && pr3.catch) pr3.catch(function () {});
+      }
+    }
+  }
+
+  function renderSlide() {
+    if (isLiveOn(payload)) {
+      if (liveActiveKey !== liveSignature(payload)) enterLiveMode();
+      return;
+    }
+    if (liveActiveKey) stopLivePlayback();
+    if (!slides.length) return;
+
+    var s = slides[idx];
+    var cfg = (payload && payload.config) ? payload.config : {};
+    topCatEl.textContent = s.cat || cfg.title || '';
+    counterEl.textContent = (idx + 1) + ' / ' + slides.length;
+
+    if (s.type === 'cover') {
+      stageEl.innerHTML = '<div class="slide"><div class="cover-slide">'
+        + '<img class="cover-logo" src="' + esc(payload.logo_url) + '" alt="Logo">'
+        + '<div class="cover-kicker">' + esc(cfg.kicker) + '</div>'
+        + '<h1 class="cover-title">' + esc(cfg.title) + '</h1>'
+        + (cfg.subtitle ? '<p class="cover-sub">' + esc(cfg.subtitle) + '</p>' : '')
+        + '<div class="cover-stats">'
+        + '<div class="stat-chip"><strong>' + s.count + '</strong> productos</div>'
+        + '<div class="stat-chip"><strong>' + s.cats + '</strong> categorías</div>'
+        + '<div class="stat-chip">' + esc(payload.date_label) + '</div>'
+        + '</div>'
+        + '<div class="cover-cta">' + esc(cfg.footer_cta) + '</div>'
+        + '<div class="cover-url">' + esc(payload.catalog_url) + '</div>'
+        + '</div></div>';
+    } else if (s.type === 'interlude') {
+      var il = s.item;
+      var st = THEME_STYLES[il.theme] || THEME_STYLES.geme;
+      var weatherHtml = (il.show_weather && weatherInfo)
+        ? '<div class="il-weather-box">' + esc(weatherInfo.icon) + ' ' + weatherInfo.temp + '\u00B0C · ' + esc(weatherInfo.desc) + ' en ' + esc(weatherInfo.label) + '</div>'
+        : '';
+      stageEl.innerHTML = '<div class="slide">'
+        + '<div class="interlude-card' + (il.flip ? ' flip' : '') + '" style="border-color:' + st.accent + ';background:' + st.bg + ';">'
+        + '<div class="il-media" style="border-color:' + st.accent + ';"><img src="' + esc(il.image) + '" alt="' + esc(il.title) + '"></div>'
+        + '<div class="il-content">'
+        + '<div class="il-tag" style="border-color:' + st.accent + ';background:' + st.tagBg + ';">' + esc(il.tag) + '</div>'
+        + '<h2 class="il-title">' + esc(il.title) + '</h2>'
+        + '<div class="il-divider" style="background:' + st.accent + ';"></div>'
+        + '<p class="il-body">' + esc(il.body) + '</p>'
+        + weatherHtml
+        + '<div class="il-cta" style="background:' + st.ctaBg + ';border-color:' + st.ctaLine + ';color:' + st.ctaFg + ';">' + esc(il.cta) + '</div>'
+        + '</div></div></div>';
+    } else if (s.type === 'single') {
+      var p = s.items[0];
+      var badgeCls = p.in_stock ? 'badge badge-stock' : 'badge badge-order';
+      var badgeTxt = p.in_stock ? '\u2713 Disponible en tienda' : '\u2605 Disponible bajo pedido · Consulta al vendedor';
+      var bsHtml = (cfg.show_bs && p.price_bs) ? '<div class="spotlight-bs">' + esc(fmtBs(p.price_bs)) + ' (BCV)</div>' : '';
+      stageEl.innerHTML = '<div class="slide"><div class="spotlight">'
+        + '<div class="spotlight-img">' + (p.id ? '<div class="sku-tag">COD: ' + esc(p.id) + '</div>' : '') + '<img src="' + esc(p.image) + '" alt="' + esc(p.title) + '"></div>'
+        + '<div class="spotlight-info">'
+        + '<div class="spotlight-cat">' + esc(p.subcategory) + '</div>'
+        + '<h2 class="spotlight-title">' + esc(p.title) + '</h2>'
+        + (p.description ? '<p class="spotlight-desc">' + esc(p.description) + '</p>' : '')
+        + '<div class="spotlight-price-wrap"><div class="spotlight-price">' + esc(fmtUsd(p.price_usd)) + '</div>' + bsHtml + '</div>'
+        + '<div class="' + badgeCls + '" style="align-self:flex-start;padding:10px 18px;font-size:18px;">' + badgeTxt + '</div>'
+        + '</div></div></div>';
+    } else {
+      var colsCls = s.items.length === 1 ? 'cols-1' : (s.items.length === 2 ? 'cols-2' : '');
+      var cards = '';
+      for (var i = 0; i < s.items.length; i++) {
+        var it = s.items[i];
+        var bCls = it.in_stock ? 'badge badge-stock' : 'badge badge-order';
+        var bTxt = it.in_stock ? 'En tienda' : 'Bajo pedido · Pregunta';
+        var bs = (cfg.show_bs && it.price_bs) ? '<div class="price-bs">' + esc(fmtBs(it.price_bs)) + '</div>' : '';
+        cards += '<article class="card">'
+          + '<div class="card-img-stage">'
+          + (it.id ? '<div class="sku-tag">' + esc(it.id) + '</div>' : '')
+          + '<img src="' + esc(it.image) + '" alt="' + esc(it.title) + '">'
+          + '</div>'
+          + '<div class="card-body">'
+          + '<div class="card-cat">' + esc(it.subcategory) + '</div>'
+          + '<h2 class="card-title">' + esc(it.title) + '</h2>'
+          + '<div class="card-footer">'
+          + '<div class="price-wrap"><div class="price">' + esc(fmtUsd(it.price_usd)) + '</div>' + bs + '</div>'
+          + '<div class="' + bCls + '">' + bTxt + '</div>'
+          + '</div></div></article>';
+      }
+      stageEl.innerHTML = '<div class="slide"><div class="grid-3 ' + colsCls + '">' + cards + '</div></div>';
+    }
+
+    preloadSlide(idx + 1);
+    restartTimer();
+  }
+
+  function restartTimer() {
+    clearTimeout(timer);
+    clearInterval(progTimer);
+    progressEl.style.width = '0%';
+    if (!playing) return;
+
+    var cfgSec = (payload && payload.config && payload.config.seconds) ? Number(payload.config.seconds) : 7;
+    var baseSec = Math.max(4, cfgSec || 7);
+    var curSlide = slides[idx];
+    var durationMs = (curSlide && curSlide.type === 'interlude' ? baseSec + 2 : baseSec) * 1000;
+    slideStart = Date.now();
+
+    progTimer = setInterval(function () {
+      if (!playing) return;
+      var pct = Math.min(100, ((Date.now() - slideStart) / durationMs) * 100);
+      progressEl.style.width = pct.toFixed(1) + '%';
+    }, 120);
+
+    timer = setTimeout(function () {
+      var nextIdx = (idx + 1) % slides.length;
+      if (nextIdx === 0 && pendingPayload) {
+        payload = pendingPayload;
+        pendingPayload = null;
+        buildSlides();
+        fetchWeather();
+      }
+      idx = nextIdx;
+      renderSlide();
+    }, durationMs);
+  }
+
+  function syncFromServer(applyImmediately) {
+    var sep = DATA_URL.indexOf('?') === -1 ? '?' : '&';
+    httpGetJson(DATA_URL + sep + '_t=' + Date.now(), function (fresh) {
+      if (!fresh || !fresh.config) return;
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(fresh)); } catch (e) {}
+
+      var dateChanged = fresh.date_key !== payload.date_key;
+      var liveChanged = liveSignature(fresh) !== liveSignature(payload);
+
+      if (applyImmediately || dateChanged || liveChanged) {
+        payload = fresh;
+        pendingPayload = null;
+        buildSlides();
+        renderSlide();
+        fetchWeather();
+      } else {
+        pendingPayload = fresh;
       }
     });
-  } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
-    videoEl.src = url;
-    videoEl.play().catch(() => {});
-    videoEl.onerror = () => {
-      showWaiting('Esperando señal en vivo… reintentando');
-      liveRetryTimer = setTimeout(() => {
-        if (isLiveOn(payload)) attachHlsStream(videoEl, url, overlayEl, statusTextEl);
-      }, 4000);
-    };
-  } else {
-    showWaiting('Este navegador no soporta HLS (.m3u8). Usa el enlace WebRTC / iframe.');
-  }
-}
-
-function enterLiveMode() {
-  clearTimeout(timer);
-  cancelAnimationFrame(rafId);
-  stopLivePlayback();
-  applyHeaderAndConfig();
-
-  const live = payload.live;
-  liveActiveKey = liveSignature(payload);
-  progressEl.style.width = '100%';
-  counterEl.textContent = 'LIVE';
-  topCatEl.innerHTML = `<span class="live-pill"><span class="live-dot"></span> EN VIVO · ${esc(live.title)}</span>`;
-  document.getElementById('footerCta').textContent = live.subtitle || payload.config?.footer_cta || '';
-
-  const isLbar = live.layout !== 'fullscreen';
-  const sidebarHtml = isLbar ? `
-    <aside class="live-sidebar">
-      <div class="live-side-head">Catálogo en tienda</div>
-      <div id="liveSideContent" style="display:flex;flex-direction:column;flex:1;min-height:0;"></div>
-    </aside>` : '';
-
-  const mediaHtml = live.type === 'iframe'
-    ? `<iframe src="${esc(live.embed_url)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`
-    : `<video id="liveVideo" autoplay playsinline ${live.muted ? 'muted' : ''} ${live.type === 'video' ? 'loop' : ''}></video>
-       <button type="button" class="live-audio-btn" id="liveAudioBtn">${live.muted ? '🔊 Activar audio' : '🔇 Silenciar'}</button>
-       <div class="live-status-overlay ${live.type === 'video' ? 'hidden' : ''}" id="liveOverlay">
-         <div class="live-pill"><span class="live-dot"></span> EN VIVO</div>
-         <div style="font-size:clamp(20px,3.2vh,38px);font-weight:800;">${esc(live.title)}</div>
-         <div id="liveStatusText" style="font-size:clamp(14px,2vh,24px);color:#cbd5e1;">Conectando señal en vivo…</div>
-       </div>`;
-
-  stageEl.innerHTML = `
-    <div class="live-stage ${isLbar ? 'layout-lbar' : 'layout-fullscreen'}">
-      <div class="live-player-wrap">${mediaHtml}</div>
-      ${sidebarHtml}
-    </div>`;
-
-  if (isLbar) {
-    renderLiveSidebarCard();
-    liveSideTimer = setInterval(renderLiveSidebarCard, 8000);
   }
 
-  const videoEl = document.getElementById('liveVideo');
-  const audioBtn = document.getElementById('liveAudioBtn');
-  if (videoEl) {
-    audioBtn?.addEventListener('click', () => {
-      videoEl.muted = !videoEl.muted;
-      videoEl.play().catch(() => {});
-      audioBtn.textContent = videoEl.muted ? '🔊 Activar audio' : '🔇 Silenciar';
-    });
-
-    if (live.type === 'hls') {
-      const startHls = () => attachHlsStream(
-        videoEl,
-        live.embed_url,
-        document.getElementById('liveOverlay'),
-        document.getElementById('liveStatusText')
-      );
-      if (window.Hls) startHls();
-      else setTimeout(startHls, 600);
-    } else if (live.type === 'video') {
-      videoEl.src = live.embed_url;
-      videoEl.play().catch(() => {});
-    }
-  }
-}
-
-function renderSlide() {
-  if (isLiveOn(payload)) {
-    if (liveActiveKey !== liveSignature(payload)) enterLiveMode();
-    return;
-  }
-  if (liveActiveKey) stopLivePlayback();
-  if (!slides.length) return;
-  const s = slides[idx];
-  const cfg = payload.config || {};
-  topCatEl.textContent = s.cat || cfg.title || '';
-  counterEl.textContent = `${idx + 1} / ${slides.length}`;
-
-  if (s.type === 'cover') {
-    stageEl.innerHTML = `
-      <div class="slide">
-        <div class="cover-slide">
-          <img class="cover-logo" src="${esc(payload.logo_url)}" alt="Logo">
-          <div class="cover-kicker">${esc(cfg.kicker)}</div>
-          <h1 class="cover-title">${esc(cfg.title)}</h1>
-          ${cfg.subtitle ? `<p class="cover-sub">${esc(cfg.subtitle)}</p>` : ''}
-          <div class="cover-stats">
-            <div class="stat-chip"><strong>${s.count}</strong> productos</div>
-            <div class="stat-chip"><strong>${s.cats}</strong> categorías</div>
-            <div class="stat-chip">${esc(payload.date_label)}</div>
-          </div>
-          <div class="cover-cta">${esc(cfg.footer_cta)}</div>
-          <div class="cover-url">${esc(payload.catalog_url)}</div>
-        </div>
-      </div>`;
-  } else if (s.type === 'interlude') {
-    const il = s.item;
-    const st = THEME_STYLES[il.theme] || THEME_STYLES.geme;
-    const weatherHtml = (il.show_weather && weatherInfo)
-      ? `<div class="il-weather-box">${esc(weatherInfo.icon)} ${weatherInfo.temp}°C · ${esc(weatherInfo.desc)} en ${esc(weatherInfo.label)}</div>`
-      : '';
-    stageEl.innerHTML = `
-      <div class="slide">
-        <div class="interlude-card ${il.flip ? 'flip' : ''}" style="--il-accent:${st.accent};--il-bg:${st.bg};--il-tag-bg:${st.tagBg};--il-cta-bg:${st.ctaBg};--il-cta-line:${st.ctaLine};--il-cta-fg:${st.ctaFg};">
-          <div class="il-media"><img src="${esc(il.image)}" alt="${esc(il.title)}"></div>
-          <div class="il-content">
-            <div class="il-tag">${esc(il.tag)}</div>
-            <h2 class="il-title">${esc(il.title)}</h2>
-            <div class="il-divider"></div>
-            <p class="il-body">${esc(il.body)}</p>
-            ${weatherHtml}
-            <div class="il-cta">${esc(il.cta)}</div>
-          </div>
-        </div>
-      </div>`;
-  } else if (s.type === 'single') {
-    const p = s.items[0];
-    const badgeCls = p.in_stock ? 'badge badge-stock' : 'badge badge-order';
-    const badgeTxt = p.in_stock ? '✓ Disponible en tienda' : '★ Disponible bajo pedido · Consulta al vendedor';
-    const bsHtml = (cfg.show_bs && p.price_bs) ? `<div class="spotlight-bs">${esc(fmtBs(p.price_bs))} (BCV)</div>` : '';
-    stageEl.innerHTML = `
-      <div class="slide">
-        <div class="spotlight">
-          <div class="spotlight-img">
-            ${p.id ? `<div class="sku-tag">COD: ${esc(p.id)}</div>` : ''}
-            <img src="${esc(p.image)}" alt="${esc(p.title)}">
-          </div>
-          <div class="spotlight-info">
-            <div class="spotlight-cat">${esc(p.subcategory)}</div>
-            <h2 class="spotlight-title">${esc(p.title)}</h2>
-            ${p.description ? `<p class="spotlight-desc">${esc(p.description)}</p>` : ''}
-            <div class="spotlight-price-wrap">
-              <div class="spotlight-price">${esc(fmtUsd(p.price_usd))}</div>
-              ${bsHtml}
-            </div>
-            <div class="${badgeCls}" style="align-self:flex-start;padding:1.2vh 1.8vw;font-size:clamp(15px,2.2vh,28px);">${badgeTxt}</div>
-          </div>
-        </div>
-      </div>`;
-  } else {
-    const colsCls = s.items.length === 1 ? 'cols-1' : (s.items.length === 2 ? 'cols-2' : '');
-    const cards = s.items.map(p => {
-      const badgeCls = p.in_stock ? 'badge badge-stock' : 'badge badge-order';
-      const badgeTxt = p.in_stock ? 'En tienda' : 'Bajo pedido · Pregunta';
-      const bsHtml = (cfg.show_bs && p.price_bs) ? `<div class="price-bs">${esc(fmtBs(p.price_bs))}</div>` : '';
-      return `
-        <article class="card">
-          <div class="card-img-stage">
-            ${p.id ? `<div class="sku-tag">${esc(p.id)}</div>` : ''}
-            <img src="${esc(p.image)}" alt="${esc(p.title)}">
-          </div>
-          <div class="card-body">
-            <div>
-              <div class="card-cat">${esc(p.subcategory)}</div>
-              <h2 class="card-title">${esc(p.title)}</h2>
-            </div>
-            <div class="card-footer">
-              <div class="price-wrap">
-                <div class="price">${esc(fmtUsd(p.price_usd))}</div>
-                ${bsHtml}
-              </div>
-              <div class="${badgeCls}">${badgeTxt}</div>
-            </div>
-          </div>
-        </article>`;
-    }).join('');
-    stageEl.innerHTML = `<div class="slide"><div class="grid-3 ${colsCls}">${cards}</div></div>`;
-  }
-
-  preloadSlide(idx + 1);
-  restartTimer();
-}
-
-function restartTimer() {
-  clearTimeout(timer);
-  cancelAnimationFrame(rafId);
-  progressEl.style.width = '0%';
-  if (!playing) return;
-
-  const baseSec = Math.max(4, Number(payload?.config?.seconds) || 7);
-  const durationMs = (slides[idx]?.type === 'interlude' ? baseSec + 2 : baseSec) * 1000;
-  slideStart = performance.now();
-
-  function tick(now) {
-    if (!playing) return;
-    const pct = Math.min(100, ((now - slideStart) / durationMs) * 100);
-    progressEl.style.width = pct + '%';
-    if (pct < 100) rafId = requestAnimationFrame(tick);
-  }
-  rafId = requestAnimationFrame(tick);
-
-  timer = setTimeout(() => {
-    const nextIdx = (idx + 1) % slides.length;
-    if (nextIdx === 0 && pendingPayload) {
-      payload = pendingPayload;
-      pendingPayload = null;
-      buildSlides();
-      fetchWeather();
-    }
-    idx = nextIdx;
+  function go(delta) {
+    if (!slides.length) return;
+    idx = (idx + delta + slides.length) % slides.length;
     renderSlide();
-  }, durationMs);
-}
+  }
 
-async function syncFromServer(applyImmediately = false) {
-  try {
-    const res = await fetch(DATA_URL, { cache: 'no-store' });
-    if (!res.ok) return;
-    const fresh = await res.json();
-    if (!fresh || !fresh.config) return;
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify(fresh)); } catch (_) {}
+  function togglePlay() {
+    playing = !playing;
+    btnPlay.textContent = playing ? '\u23F8 Pausa' : '\u25B6 Reanudar';
+    btnPlay.className = playing ? 'ctrl-btn active' : 'ctrl-btn';
+    restartTimer();
+  }
 
-    const dateChanged = fresh.date_key !== payload.date_key;
-    const liveChanged = liveSignature(fresh) !== liveSignature(payload);
-
-    if (applyImmediately || dateChanged || liveChanged) {
-      payload = fresh;
-      pendingPayload = null;
-      buildSlides();
-      renderSlide();
-      fetchWeather();
+  function toggleFullscreen() {
+    var docEl = document.documentElement;
+    var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!fsEl) {
+      if (docEl.requestFullscreen) docEl.requestFullscreen();
+      else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
     } else {
-      pendingPayload = fresh;
+      if (document.exitFullscreen) document.exitFullscreen();
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
     }
-  } catch (_) {
-    // Offline: sigue con el payload en memoria / caché sin interrumpir el TV
   }
-}
 
-function go(delta) {
-  idx = (idx + delta + slides.length) % slides.length;
-  renderSlide();
-}
-
-function togglePlay() {
-  playing = !playing;
-  btnPlay.textContent = playing ? '⏸ Pausa' : '▶ Reanudar';
-  btnPlay.classList.toggle('active', playing);
-  restartTimer();
-}
-
-function toggleFullscreen() {
-  if (!document.fullscreenElement) {
-    document.documentElement.requestFullscreen?.().catch(() => {});
-  } else {
-    document.exitFullscreen?.().catch(() => {});
+  function showControlsTemporarily() {
+    controlsEl.className = 'controls';
+    document.body.className = document.body.className.replace(/\bcursor-hidden\b/g, '').trim();
+    clearTimeout(hideCtrlTimer);
+    hideCtrlTimer = setTimeout(function () {
+      controlsEl.className = 'controls hidden';
+      if (document.body.className.indexOf('cursor-hidden') === -1) {
+        document.body.className = (document.body.className + ' cursor-hidden').trim();
+      }
+    }, 3500);
   }
-}
 
-function showControlsTemporarily() {
-  controlsEl.classList.remove('hidden');
-  document.body.classList.remove('cursor-hidden');
-  clearTimeout(hideCtrlTimer);
-  hideCtrlTimer = setTimeout(() => {
-    controlsEl.classList.add('hidden');
-    document.body.classList.add('cursor-hidden');
-  }, 3500);
-}
+  function requestWakeLock() {
+    try {
+      if (navigator && navigator.wakeLock && navigator.wakeLock.request) {
+        navigator.wakeLock.request('screen').catch(function () {});
+      }
+    } catch (e) {}
+  }
 
-async function requestWakeLock() {
-  try {
-    if ('wakeLock' in navigator) {
-      await navigator.wakeLock.request('screen');
+  document.getElementById('btnPrev').addEventListener('click', function () { go(-1); });
+  document.getElementById('btnNext').addEventListener('click', function () { go(1); });
+  btnPlay.addEventListener('click', togglePlay);
+  document.getElementById('btnRefresh').addEventListener('click', function () { syncFromServer(true); });
+  document.getElementById('btnFS').addEventListener('click', toggleFullscreen);
+
+  window.addEventListener('mousemove', showControlsTemporarily);
+  window.addEventListener('touchstart', showControlsTemporarily);
+  window.addEventListener('keydown', function (e) {
+    showControlsTemporarily();
+    var k = e.key || '';
+    var kc = e.keyCode || 0;
+    if (isLiveOn(payload)) {
+      if (k === ' ' || k === 'Enter' || kc === 13 || kc === 32 || k === 'a' || k === 'A' || k === 'm' || k === 'M') {
+        if (e.preventDefault) e.preventDefault();
+        var ab = document.getElementById('liveAudioBtn');
+        if (ab) ab.click();
+      } else if (k === 'f' || k === 'F') {
+        toggleFullscreen();
+      }
+      return;
     }
-  } catch (_) {}
-}
-
-document.getElementById('btnPrev').addEventListener('click', () => go(-1));
-document.getElementById('btnNext').addEventListener('click', () => go(1));
-btnPlay.addEventListener('click', togglePlay);
-document.getElementById('btnRefresh').addEventListener('click', () => syncFromServer(true));
-document.getElementById('btnFS').addEventListener('click', toggleFullscreen);
-
-window.addEventListener('mousemove', showControlsTemporarily);
-window.addEventListener('touchstart', showControlsTemporarily);
-window.addEventListener('keydown', (e) => {
-  showControlsTemporarily();
-  if (isLiveOn(payload)) {
-    if (e.key === ' ' || e.key === 'Enter' || e.key === 'a' || e.key === 'A' || e.key === 'm' || e.key === 'M') {
-      e.preventDefault();
-      document.getElementById('liveAudioBtn')?.click();
-    } else if (e.key === 'f' || e.key === 'F') {
+    if (k === 'ArrowRight' || kc === 39) go(1);
+    else if (k === 'ArrowLeft' || kc === 37) go(-1);
+    else if (k === ' ' || k === 'Enter' || kc === 13 || kc === 32) {
+      if (e.preventDefault) e.preventDefault();
+      togglePlay();
+    } else if (k === 'f' || k === 'F') {
       toggleFullscreen();
     }
-    return;
-  }
-  if (e.key === 'ArrowRight') go(1);
-  else if (e.key === 'ArrowLeft') go(-1);
-  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); togglePlay(); }
-  else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
-});
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') requestWakeLock();
-});
+  });
 
-updateClock();
-setInterval(updateClock, 15000);
-setInterval(() => syncFromServer(false), 30 * 1000);
-setInterval(fetchWeather, 30 * 60 * 1000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') requestWakeLock();
+  });
 
-buildSlides();
-renderSlide();
-fetchWeather();
-requestWakeLock();
-showControlsTemporarily();
+  updateClock();
+  setInterval(updateClock, 15000);
+  setInterval(function () { syncFromServer(false); }, 30 * 1000);
+  setInterval(fetchWeather, 30 * 60 * 1000);
+
+  buildSlides();
+  renderSlide();
+  fetchWeather();
+  requestWakeLock();
+  showControlsTemporarily();
+})();
 </script>
 </body>
 </html>
