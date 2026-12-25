@@ -10,6 +10,9 @@
             </div>
         </div>
         <div class="d-flex gap-2 align-items-center">
+            @if($config['enabled'] && $config['live_enabled'] && $config['live_url'] !== '')
+                <span class="badge bg-danger fs-6"><i class="bi bi-record-circle"></i> EN VIVO</span>
+            @endif
             @if($config['enabled'])
                 <span class="badge bg-success fs-6"><i class="bi bi-broadcast"></i> Activa</span>
                 <a href="{{ $tvUrl }}" target="_blank" rel="noopener" class="btn btn-primary">
@@ -236,6 +239,64 @@
                                 </div>
                             </div>
                         </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12">
+                <div class="card {{ $config['live_enabled'] ? 'border-danger' : '' }}">
+                    <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-camera-video text-danger"></i> 4. Modo En Vivo (Esports, Charlas de Ciberseguridad, Streaming propio sin YouTube/Twitch)</span>
+                        @if($config['live_enabled'] && $config['live_url'] !== '')
+                            <span class="badge bg-danger">TRANSMITIENDO EN TV</span>
+                        @endif
+                    </div>
+                    <div class="card-body">
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" role="switch" id="tv_live_enabled" name="live_enabled" value="1" @checked(old('live_enabled', $config['live_enabled']))>
+                            <label class="form-check-label fw-semibold" for="tv_live_enabled">
+                                Activar Modo En Vivo ahora (el televisor cambia solo en ~30 segundos; al apagarlo vuelve al catálogo)
+                            </label>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-lg-6">
+                                <label class="form-label small fw-semibold" for="tv_live_url">URL de la transmisión (HLS .m3u8, WebRTC, MP4 o embed)</label>
+                                <input type="url" class="form-control" id="tv_live_url" name="live_url" value="{{ old('live_url', $config['live_url']) }}" maxlength="500" placeholder="https://live.quorixtech.eu/hls/live/index.m3u8">
+                                <div class="form-text">
+                                    Soporta streams propios de <strong>MediaMTX / Owncast</strong> (<code>.m3u8</code> o <code>/webrtc/live/</code>), videos <code>.mp4</code> grabados o enlaces embebidos.
+                                </div>
+                            </div>
+                            <div class="col-lg-6">
+                                <label class="form-label small fw-semibold" for="tv_live_title">Título del evento en pantalla</label>
+                                <input type="text" class="form-control" id="tv_live_title" name="live_title" value="{{ old('live_title', $config['live_title']) }}" maxlength="120" placeholder="Ej. Torneo Esports Zuata · Final / Charla de Ciberseguridad">
+                            </div>
+                            <div class="col-lg-6">
+                                <label class="form-label small fw-semibold" for="tv_live_subtitle">Cintillo / subtítulo inferior del evento (opcional)</label>
+                                <input type="text" class="form-control" id="tv_live_subtitle" name="live_subtitle" value="{{ old('live_subtitle', $config['live_subtitle']) }}" maxlength="220" placeholder="Ej. Transmisión directa desde Zuata, Aragua — Consulta nuestros productos gaming">
+                            </div>
+                            <div class="col-lg-3">
+                                <label class="form-label small fw-semibold" for="tv_live_layout">Diseño en el televisor</label>
+                                <select class="form-select" id="tv_live_layout" name="live_layout">
+                                    <option value="lbar" @selected(old('live_layout', $config['live_layout']) === 'lbar')>TV Comercial (75% en vivo + productos al lado)</option>
+                                    <option value="fullscreen" @selected(old('live_layout', $config['live_layout']) === 'fullscreen')>Pantalla completa + cintillo EN VIVO</option>
+                                </select>
+                            </div>
+                            <div class="col-lg-3 d-flex align-items-end">
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" id="tv_live_muted" name="live_muted" value="1" @checked(old('live_muted', $config['live_muted']))>
+                                    <label class="form-check-label small" for="tv_live_muted">Iniciar en silencio (asegura autoplay en Android TV)</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <details class="small text-muted mt-3">
+                            <summary class="fw-semibold" style="cursor:pointer;">Cómo transmitir sin YouTube ni Twitch (con tu servidor MediaMTX propio)</summary>
+                            <ul class="mt-2 mb-0">
+                                <li><strong>Desde PC (OBS Studio — ideal para Esports o charla con diapositivas):</strong> Servidor <code>rtmp://live.quorixtech.eu:1935/live</code>, clave <code>evento?user=TU_USUARIO&amp;pass=TU_CLAVE</code> → pega aquí <code>https://live.quorixtech.eu/hls/live/evento/index.m3u8</code>.</li>
+                                <li><strong>Desde el navegador de tu celular o laptop (sin instalar OBS):</strong> abre <code>https://live.quorixtech.eu/webrtc/live/publish</code>, inicia sesión y publica tu cámara → pega aquí <code>https://live.quorixtech.eu/hls/live/index.m3u8</code> (o <code>https://live.quorixtech.eu/webrtc/live/</code> para latencia &lt; 1 s).</li>
+                            </ul>
+                        </details>
                     </div>
                 </div>
             </div>

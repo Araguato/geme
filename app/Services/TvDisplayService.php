@@ -15,6 +15,7 @@ class TvDisplayService
 {
     public const VALID_TOPICS = ['geme', 'humor', 'zone', 'ia', 'daily'];
     public const VALID_ZONES = ['zuata_aragua', 'venezuela', 'none'];
+    public const VALID_LIVE_LAYOUTS = ['lbar', 'fullscreen'];
     public const SENIAT_DEADLINE = '2027-04-19';
 
     public function isEnabled(): bool
@@ -53,6 +54,11 @@ class TvDisplayService
         $every = max(2, min(20, (int) Setting::get('tv_display_interlude_every', '7')));
         $mode = (int) Setting::get('tv_display_mode', '3') === 1 ? 1 : 3;
 
+        $liveLayout = (string) Setting::get('tv_display_live_layout', 'lbar');
+        if (! in_array($liveLayout, self::VALID_LIVE_LAYOUTS, true)) {
+            $liveLayout = 'lbar';
+        }
+
         return [
             'enabled' => $this->isEnabled(),
             'kicker' => trim((string) Setting::get('tv_display_kicker', $businessName . ' · TIENDA')) ?: $businessName,
@@ -71,6 +77,12 @@ class TvDisplayService
             'zone' => $zone,
             'weather_enabled' => Setting::get('tv_display_weather_enabled', '1') === '1',
             'custom_notices' => $notices,
+            'live_enabled' => Setting::get('tv_display_live_enabled', '0') === '1',
+            'live_title' => trim((string) Setting::get('tv_display_live_title', 'Transmisión en vivo')) ?: 'Transmisión en vivo',
+            'live_subtitle' => trim((string) Setting::get('tv_display_live_subtitle', '')),
+            'live_url' => trim((string) Setting::get('tv_display_live_url', '')),
+            'live_layout' => $liveLayout,
+            'live_muted' => Setting::get('tv_display_live_muted', '1') === '1',
         ];
     }
 
@@ -113,6 +125,14 @@ class TvDisplayService
             ->values()
             ->all();
         Setting::set('tv_display_custom_notices', json_encode($notices));
+
+        Setting::set('tv_display_live_enabled', ! empty($data['live_enabled']) ? '1' : '0');
+        Setting::set('tv_display_live_title', trim((string) ($data['live_title'] ?? '')));
+        Setting::set('tv_display_live_subtitle', trim((string) ($data['live_subtitle'] ?? '')));
+        Setting::set('tv_display_live_url', trim((string) ($data['live_url'] ?? '')));
+        $liveLayout = (string) ($data['live_layout'] ?? 'lbar');
+        Setting::set('tv_display_live_layout', in_array($liveLayout, self::VALID_LIVE_LAYOUTS, true) ? $liveLayout : 'lbar');
+        Setting::set('tv_display_live_muted', array_key_exists('live_muted', $data) ? (! empty($data['live_muted']) ? '1' : '0') : '1');
     }
 
     /**
@@ -193,6 +213,8 @@ class TvDisplayService
             ? ['lat' => 10.207, 'lon' => -67.358, 'label' => 'Zuata, Aragua']
             : ['lat' => 10.4806, 'lon' => -66.9036, 'label' => 'Venezuela'];
 
+        $liveResolved = $this->resolveLiveStream($config['live_url'], $config['live_muted']);
+
         return [
             'generated_at' => $now->toIso8601String(),
             'date_key' => $now->format('Y-m-d'),
@@ -205,6 +227,16 @@ class TvDisplayService
                 'lat' => $weatherCoords['lat'],
                 'lon' => $weatherCoords['lon'],
                 'label' => $weatherCoords['label'],
+            ],
+            'live' => [
+                'enabled' => $config['live_enabled'] && $config['live_url'] !== '',
+                'title' => $config['live_title'],
+                'subtitle' => $config['live_subtitle'],
+                'url' => $config['live_url'],
+                'embed_url' => $liveResolved['embed_url'],
+                'type' => $liveResolved['type'],
+                'layout' => $config['live_layout'],
+                'muted' => $config['live_muted'],
             ],
             'config' => [
                 'kicker' => $config['kicker'],
@@ -601,6 +633,42 @@ class TvDisplayService
                 'image' => $art['zuata_embalse'],
             ],
         ];
+    }
+
+    /**
+     * Detecta el tipo de fuente de video (HLS .m3u8, video directo MP4/WebM o iframe WebRTC/YouTube/Owncast).
+     *
+     * @return array{type: string, embed_url: string}
+     */
+    public function resolveLiveStream(string $url, bool $muted = true): array
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return ['type' => 'none', 'embed_url' => ''];
+        }
+
+        $path = strtolower((string) parse_url($url, PHP_URL_PATH));
+
+        if (str_ends_with($path, '.m3u8')) {
+            return ['type' => 'hls', 'embed_url' => $url];
+        }
+
+        if (str_ends_with($path, '.mp4') || str_ends_with($path, '.webm') || str_ends_with($path, '.ogg')) {
+            return ['type' => 'video', 'embed_url' => $url];
+        }
+
+        // Opcional: si alguien pega un enlace de YouTube, convertir a embed automáticamente
+        if (preg_match('#(?:youtube\.com/(?:watch\?v=|live/|embed/)|youtu\.be/)([A-Za-z0-9_-]{11})#i', $url, $m)) {
+            $muteParam = $muted ? '1' : '0';
+
+            return [
+                'type' => 'iframe',
+                'embed_url' => "https://www.youtube.com/embed/{$m[1]}?autoplay=1&mute={$muteParam}&rel=0",
+            ];
+        }
+
+        // MediaMTX WebRTC reader (/webrtc/<stream>/), Owncast embed u otra URL HTTPS
+        return ['type' => 'iframe', 'embed_url' => $url];
     }
 
     private function rotateArray(array $items, int $offset): array

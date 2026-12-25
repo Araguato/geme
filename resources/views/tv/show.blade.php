@@ -248,7 +248,75 @@
     padding: 7px 13px; font-size: 14px; font-weight: 700; cursor: pointer;
   }
   .ctrl-btn:hover, .ctrl-btn.active { background: var(--cyan); color: #04101f; border-color: var(--cyan); }
+
+  /* Live Mode (Full & L-Bar) */
+  .live-pill {
+    display: inline-flex; align-items: center; gap: 0.55vw;
+    background: rgba(220, 38, 38, 0.24); border: 1.5px solid #ef4444; color: #fecaca;
+    padding: 0.65vh 1.3vw; border-radius: 999px;
+    font-size: clamp(13px, 2vh, 26px); font-weight: 900; letter-spacing: 0.05em;
+  }
+  .live-dot {
+    width: 1.3vh; height: 1.3vh; border-radius: 50%; background: #ef4444;
+    box-shadow: 0 0 12px #ef4444; animation: livePulse 1.2s infinite;
+  }
+  @keyframes livePulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
+
+  .live-stage {
+    width: 100%; height: 100%; display: grid; gap: 1.6vw; min-height: 0;
+  }
+  .live-stage.layout-lbar { grid-template-columns: 3fr 1fr; }
+  .live-stage.layout-fullscreen { grid-template-columns: 1fr; }
+
+  .live-player-wrap {
+    position: relative; width: 100%; height: 100%;
+    background: #000; border-radius: 22px; overflow: hidden;
+    border: 2px solid rgba(239, 68, 68, 0.55); box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .live-player-wrap video, .live-player-wrap iframe {
+    width: 100%; height: 100%; border: 0; background: #000; object-fit: contain; display: block;
+  }
+  .live-status-overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 1.6vh;
+    background: rgba(7, 13, 26, 0.86); text-align: center; padding: 3vh 3vw;
+    z-index: 5;
+  }
+  .live-status-overlay.hidden { display: none; }
+  .live-audio-btn {
+    position: absolute; left: 1.4vw; bottom: 1.8vh; z-index: 8;
+    background: rgba(7, 13, 26, 0.88); color: #fff;
+    border: 1.5px solid var(--cyan); border-radius: 999px;
+    padding: 0.9vh 1.4vw; font-size: clamp(13px, 1.8vh, 22px); font-weight: 800;
+    cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+  .live-audio-btn.hidden { display: none; }
+
+  .live-sidebar {
+    background: var(--surface); border: 1px solid var(--surface-border);
+    border-radius: 22px; overflow: hidden; display: flex; flex-direction: column; min-height: 0;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.42);
+  }
+  .live-side-head {
+    padding: 1.2vh 1.2vw; background: rgba(7, 13, 26, 0.82);
+    border-bottom: 1px solid var(--surface-border);
+    font-size: clamp(11px, 1.55vh, 19px); font-weight: 800; color: var(--cyan);
+    text-transform: uppercase; letter-spacing: 0.06em; text-align: center;
+  }
+  .live-side-img {
+    background: #fff; flex: 1 1 50%; min-height: 0;
+    display: flex; align-items: center; justify-content: center; padding: 1.4vh 1vw; position: relative;
+  }
+  .live-side-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .live-side-body { padding: 1.5vh 1.2vw 1.8vh; display: flex; flex-direction: column; gap: 0.9vh; }
+  .live-side-title {
+    font-size: clamp(14px, 2.05vh, 25px); font-weight: 800; line-height: 1.2; color: #fff;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .live-side-price { font-size: clamp(20px, 3.3vh, 40px); font-weight: 900; color: var(--cyan); line-height: 1.05; }
 </style>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js" defer></script>
 </head>
 <body>
 <div class="app" id="app">
@@ -315,6 +383,13 @@ let rafId = null;
 let slideStart = 0;
 let hideCtrlTimer = null;
 let pendingPayload = null;
+
+// Live mode state
+let liveActiveKey = null;
+let hlsInstance = null;
+let liveRetryTimer = null;
+let liveSideTimer = null;
+let liveSideIdx = 0;
 
 const appEl = document.getElementById('app');
 const stageEl = document.getElementById('stage');
@@ -474,7 +549,179 @@ function preloadSlide(slideIndex) {
   }
 }
 
+function isLiveOn(p) {
+  return Boolean(p && p.live && p.live.enabled && p.live.embed_url);
+}
+
+function liveSignature(p) {
+  if (!isLiveOn(p)) return '';
+  const l = p.live;
+  return [l.embed_url, l.type, l.layout, l.title, l.subtitle, l.muted ? '1' : '0'].join('|');
+}
+
+function stopLivePlayback() {
+  clearTimeout(liveRetryTimer);
+  clearInterval(liveSideTimer);
+  if (hlsInstance) {
+    try { hlsInstance.destroy(); } catch (_) {}
+    hlsInstance = null;
+  }
+  liveActiveKey = null;
+}
+
+function renderLiveSidebarCard() {
+  const box = document.getElementById('liveSideContent');
+  if (!box) return;
+  const products = Array.isArray(payload.products) ? payload.products : [];
+  if (!products.length) {
+    box.innerHTML = `<div style="padding:2vh 1.2vw;color:#cbd5e1;font-size:16px;">${esc(payload.config?.subtitle || '')}</div>`;
+    return;
+  }
+  const p = products[liveSideIdx % products.length];
+  liveSideIdx = (liveSideIdx + 1) % products.length;
+  const cfg = payload.config || {};
+  const badgeCls = p.in_stock ? 'badge badge-stock' : 'badge badge-order';
+  const badgeTxt = p.in_stock ? 'Disponible en tienda' : 'Bajo pedido · Pregunta';
+  const bsHtml = (cfg.show_prices && cfg.show_bs && p.price_bs) ? `<div class="price-bs">${esc(fmtBs(p.price_bs))}</div>` : '';
+  const priceHtml = cfg.show_prices ? `<div class="live-side-price">${esc(fmtUsd(p.price_usd))}</div>${bsHtml}` : '';
+  box.innerHTML = `
+    <div class="live-side-img">
+      ${p.id ? `<div class="sku-tag">${esc(p.id)}</div>` : ''}
+      <img src="${esc(p.image)}" alt="${esc(p.title)}">
+    </div>
+    <div class="live-side-body">
+      <div class="card-cat">${esc(p.subcategory)}</div>
+      <div class="live-side-title">${esc(p.title)}</div>
+      ${priceHtml}
+      <div class="${badgeCls}" style="align-self:flex-start;">${badgeTxt}</div>
+    </div>`;
+}
+
+function attachHlsStream(videoEl, url, overlayEl, statusTextEl) {
+  clearTimeout(liveRetryTimer);
+  if (hlsInstance) {
+    try { hlsInstance.destroy(); } catch (_) {}
+    hlsInstance = null;
+  }
+
+  const showWaiting = (msg) => {
+    if (statusTextEl) statusTextEl.textContent = msg;
+    if (overlayEl) overlayEl.classList.remove('hidden');
+  };
+  const hideWaiting = () => {
+    if (overlayEl) overlayEl.classList.add('hidden');
+  };
+
+  videoEl.addEventListener('playing', hideWaiting);
+
+  if (window.Hls && window.Hls.isSupported()) {
+    hlsInstance = new window.Hls({
+      lowLatencyMode: true,
+      backBufferLength: 30,
+      liveSyncDurationCount: 2,
+      enableWorker: true,
+    });
+    hlsInstance.loadSource(url);
+    hlsInstance.attachMedia(videoEl);
+    hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, () => {
+      videoEl.play().catch(() => {});
+    });
+    hlsInstance.on(window.Hls.Events.ERROR, (_, data) => {
+      if (data.fatal) {
+        showWaiting('Conectando señal en vivo… reintentando automáticamente');
+        try { hlsInstance.destroy(); } catch (_) {}
+        hlsInstance = null;
+        liveRetryTimer = setTimeout(() => {
+          if (isLiveOn(payload)) attachHlsStream(videoEl, url, overlayEl, statusTextEl);
+        }, 4000);
+      }
+    });
+  } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+    videoEl.src = url;
+    videoEl.play().catch(() => {});
+    videoEl.onerror = () => {
+      showWaiting('Esperando señal en vivo… reintentando');
+      liveRetryTimer = setTimeout(() => {
+        if (isLiveOn(payload)) attachHlsStream(videoEl, url, overlayEl, statusTextEl);
+      }, 4000);
+    };
+  } else {
+    showWaiting('Este navegador no soporta HLS (.m3u8). Usa el enlace WebRTC / iframe.');
+  }
+}
+
+function enterLiveMode() {
+  clearTimeout(timer);
+  cancelAnimationFrame(rafId);
+  stopLivePlayback();
+  applyHeaderAndConfig();
+
+  const live = payload.live;
+  liveActiveKey = liveSignature(payload);
+  progressEl.style.width = '100%';
+  counterEl.textContent = 'LIVE';
+  topCatEl.innerHTML = `<span class="live-pill"><span class="live-dot"></span> EN VIVO · ${esc(live.title)}</span>`;
+  document.getElementById('footerCta').textContent = live.subtitle || payload.config?.footer_cta || '';
+
+  const isLbar = live.layout !== 'fullscreen';
+  const sidebarHtml = isLbar ? `
+    <aside class="live-sidebar">
+      <div class="live-side-head">Catálogo en tienda</div>
+      <div id="liveSideContent" style="display:flex;flex-direction:column;flex:1;min-height:0;"></div>
+    </aside>` : '';
+
+  const mediaHtml = live.type === 'iframe'
+    ? `<iframe src="${esc(live.embed_url)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`
+    : `<video id="liveVideo" autoplay playsinline ${live.muted ? 'muted' : ''} ${live.type === 'video' ? 'loop' : ''}></video>
+       <button type="button" class="live-audio-btn" id="liveAudioBtn">${live.muted ? '🔊 Activar audio' : '🔇 Silenciar'}</button>
+       <div class="live-status-overlay ${live.type === 'video' ? 'hidden' : ''}" id="liveOverlay">
+         <div class="live-pill"><span class="live-dot"></span> EN VIVO</div>
+         <div style="font-size:clamp(20px,3.2vh,38px);font-weight:800;">${esc(live.title)}</div>
+         <div id="liveStatusText" style="font-size:clamp(14px,2vh,24px);color:#cbd5e1;">Conectando señal en vivo…</div>
+       </div>`;
+
+  stageEl.innerHTML = `
+    <div class="live-stage ${isLbar ? 'layout-lbar' : 'layout-fullscreen'}">
+      <div class="live-player-wrap">${mediaHtml}</div>
+      ${sidebarHtml}
+    </div>`;
+
+  if (isLbar) {
+    renderLiveSidebarCard();
+    liveSideTimer = setInterval(renderLiveSidebarCard, 8000);
+  }
+
+  const videoEl = document.getElementById('liveVideo');
+  const audioBtn = document.getElementById('liveAudioBtn');
+  if (videoEl) {
+    audioBtn?.addEventListener('click', () => {
+      videoEl.muted = !videoEl.muted;
+      videoEl.play().catch(() => {});
+      audioBtn.textContent = videoEl.muted ? '🔊 Activar audio' : '🔇 Silenciar';
+    });
+
+    if (live.type === 'hls') {
+      const startHls = () => attachHlsStream(
+        videoEl,
+        live.embed_url,
+        document.getElementById('liveOverlay'),
+        document.getElementById('liveStatusText')
+      );
+      if (window.Hls) startHls();
+      else setTimeout(startHls, 600);
+    } else if (live.type === 'video') {
+      videoEl.src = live.embed_url;
+      videoEl.play().catch(() => {});
+    }
+  }
+}
+
 function renderSlide() {
+  if (isLiveOn(payload)) {
+    if (liveActiveKey !== liveSignature(payload)) enterLiveMode();
+    return;
+  }
+  if (liveActiveKey) stopLivePlayback();
   if (!slides.length) return;
   const s = slides[idx];
   const cfg = payload.config || {};
@@ -616,7 +863,9 @@ async function syncFromServer(applyImmediately = false) {
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(fresh)); } catch (_) {}
 
     const dateChanged = fresh.date_key !== payload.date_key;
-    if (applyImmediately || dateChanged) {
+    const liveChanged = liveSignature(fresh) !== liveSignature(payload);
+
+    if (applyImmediately || dateChanged || liveChanged) {
       payload = fresh;
       pendingPayload = null;
       buildSlides();
@@ -678,6 +927,15 @@ window.addEventListener('mousemove', showControlsTemporarily);
 window.addEventListener('touchstart', showControlsTemporarily);
 window.addEventListener('keydown', (e) => {
   showControlsTemporarily();
+  if (isLiveOn(payload)) {
+    if (e.key === ' ' || e.key === 'Enter' || e.key === 'a' || e.key === 'A' || e.key === 'm' || e.key === 'M') {
+      e.preventDefault();
+      document.getElementById('liveAudioBtn')?.click();
+    } else if (e.key === 'f' || e.key === 'F') {
+      toggleFullscreen();
+    }
+    return;
+  }
   if (e.key === 'ArrowRight') go(1);
   else if (e.key === 'ArrowLeft') go(-1);
   else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); togglePlay(); }
@@ -689,7 +947,7 @@ document.addEventListener('visibilitychange', () => {
 
 updateClock();
 setInterval(updateClock, 15000);
-setInterval(() => syncFromServer(false), 15 * 60 * 1000);
+setInterval(() => syncFromServer(false), 30 * 1000);
 setInterval(fetchWeather, 30 * 60 * 1000);
 
 buildSlides();

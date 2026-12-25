@@ -112,4 +112,48 @@ class TvDisplayTest extends TestCase
         $gemeCard = collect($victoriaDay['interludes'])->firstWhere('theme', 'geme');
         $this->assertStringContainsString('Faltan 66 días', $gemeCard['body']);
     }
+
+    public function test_live_mode_validates_url_and_serves_hls_mp4_and_webrtc_streams(): void
+    {
+        $admin = $this->makeUser('admin');
+
+        // Exige URL si se activa Modo En Vivo
+        $this->actingAs($admin)->post('/settings/tv', [
+            'enabled' => 1,
+            'mode' => 3,
+            'seconds' => 7,
+            'interlude_every' => 7,
+            'zone' => 'zuata_aragua',
+            'live_enabled' => 1,
+            'live_url' => '',
+        ])->assertSessionHasErrors('live_url');
+
+        // Guarda transmisión propia HLS (.m3u8) en formato L-Bar
+        $this->actingAs($admin)->post('/settings/tv', [
+            'enabled' => 1,
+            'mode' => 3,
+            'seconds' => 7,
+            'interlude_every' => 7,
+            'zone' => 'zuata_aragua',
+            'live_enabled' => 1,
+            'live_title' => 'Torneo Esports Zuata',
+            'live_subtitle' => 'En directo desde Aragua',
+            'live_url' => 'https://live.quorixtech.eu/hls/live/index.m3u8',
+            'live_layout' => 'lbar',
+            'live_muted' => 1,
+        ])->assertRedirect('/settings/tv');
+
+        $json = $this->get('/tv/data')->assertOk()->json();
+        $this->assertTrue($json['live']['enabled']);
+        $this->assertSame('hls', $json['live']['type']);
+        $this->assertSame('lbar', $json['live']['layout']);
+        $this->assertSame('Torneo Esports Zuata', $json['live']['title']);
+        $this->assertSame('https://live.quorixtech.eu/hls/live/index.m3u8', $json['live']['embed_url']);
+
+        // Detección de formatos
+        $service = app(TvDisplayService::class);
+        $this->assertSame('hls', $service->resolveLiveStream('https://live.quorixtech.eu/hls/live/index.m3u8')['type']);
+        $this->assertSame('video', $service->resolveLiveStream('https://tienda.quorixtech.eu/storage/charla.mp4')['type']);
+        $this->assertSame('iframe', $service->resolveLiveStream('https://live.quorixtech.eu/webrtc/live/')['type']);
+    }
 }

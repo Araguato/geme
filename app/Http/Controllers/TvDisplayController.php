@@ -82,6 +82,14 @@ class TvDisplayController extends Controller
             'zone' => ['required', 'in:' . implode(',', TvDisplayService::VALID_ZONES)],
             'weather_enabled' => ['nullable', 'boolean'],
             'custom_notices_text' => ['nullable', 'string', 'max:2000'],
+            'live_enabled' => ['nullable', 'boolean'],
+            'live_title' => ['nullable', 'string', 'max:120'],
+            'live_subtitle' => ['nullable', 'string', 'max:220'],
+            'live_url' => ['nullable', 'required_if:live_enabled,1', 'url:http,https', 'max:500'],
+            'live_layout' => ['nullable', 'in:' . implode(',', TvDisplayService::VALID_LIVE_LAYOUTS)],
+            'live_muted' => ['nullable', 'boolean'],
+        ], [
+            'live_url.required_if' => 'Indica la URL de la transmisión (ej. https://live.tudominio.eu/hls/live/index.m3u8) para activar el Modo En Vivo.',
         ]);
 
         $tvService->saveConfig([
@@ -102,6 +110,12 @@ class TvDisplayController extends Controller
             'zone' => $validated['zone'],
             'weather_enabled' => $request->boolean('weather_enabled'),
             'custom_notices_text' => $validated['custom_notices_text'] ?? '',
+            'live_enabled' => $request->boolean('live_enabled'),
+            'live_title' => $validated['live_title'] ?? '',
+            'live_subtitle' => $validated['live_subtitle'] ?? '',
+            'live_url' => $validated['live_url'] ?? '',
+            'live_layout' => $validated['live_layout'] ?? 'lbar',
+            'live_muted' => $request->boolean('live_muted'),
         ]);
 
         AuditLog::create([
@@ -113,6 +127,7 @@ class TvDisplayController extends Controller
                 'enabled' => $request->boolean('enabled'),
                 'categories_count' => count($validated['category_ids'] ?? []),
                 'zone' => $validated['zone'],
+                'live_enabled' => $request->boolean('live_enabled'),
             ],
             'ip_address' => $request->ip(),
             'user_agent' => substr((string) $request->userAgent(), 0, 1000),
