@@ -208,7 +208,7 @@
                                     $topicDefs = [
                                         'cyber'     => 'Noticias en vivo · Ciberseguridad (fuentes abiertas, cada 2 h)',
                                         'tech_news' => 'Noticias en vivo · Internet, Redes e IA (fuentes abiertas, cada 2 h)',
-                                        'geme'      => 'Miniseries GEME ERP para PYMEs + cuenta regresiva 19 de abril (SENIAT)',
+                                        'geme'      => 'Miniseries App GEME para comercios + aviso 18 de abril (SENIAT)',
                                         'zone'      => 'Naturaleza y cultura local (Zuata, aves, La Llora, Henri Pittier…)',
                                         'daily'     => 'Tema del día, efemérides y clima en vivo',
                                         'humor'     => 'Pausa para sonreír (humor tecnológico limpio)',

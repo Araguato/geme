@@ -330,6 +330,9 @@ class TvDisplayService
 
         $art = [
             'geme' => asset('images/tv/interlude_geme_pyme.jpg'),
+            'geme_cuaderno' => asset('images/tv/interlude_geme_cuaderno.jpg'),
+            'geme_factura' => asset('images/tv/interlude_geme_factura.jpg'),
+            'geme_tienda' => asset('images/tv/interlude_geme_tienda.jpg'),
             'zuata_embalse' => asset('images/tv/interlude_zuata_embalse.jpg'),
             'zuata_fauna' => asset('images/tv/interlude_zuata_fauna.jpg'),
             'humor_battery' => asset('images/tv/interlude_humor_battery.jpg'),
@@ -415,99 +418,109 @@ class TvDisplayService
             }
         }
 
-        // 3. Miniseries GEME ERP para PYMEs (2-3 folios cortos consecutivos por bloque, fáciles de leer en TV)
+        // 3. Miniseries App GEME para comercios en Venezuela (lenguaje cotidiano, sin jerga "ERP", entendible en 3 seg.)
         if (in_array('geme', $topics, true)) {
             $countdownShort = $daysToSeniat > 0
-                ? "Faltan {$daysToSeniat} días para el 19 de abril de 2027 (SENIAT SNAT/2026/00093)."
-                : 'La facturación digital SENIAT (SNAT/2026/00093) ya está vigente.';
+                ? "Faltan {$daysToSeniat} días para la nueva facturación digital del SENIAT (19 abril 2027)."
+                : 'La nueva facturación digital del SENIAT ya está vigente.';
 
             $pools['geme'] = [
-                // Miniserie A: Formalización antes del 18 de abril (3 folios seguidos)
+                // Miniserie A: Adiós cuaderno y calculadora (3 folios claros)
                 [
                     [
                         'theme' => 'geme',
-                        'tag' => 'GEME ERP · ALERTA PYMES',
+                        'tag' => 'APP GEME · PARA TU NEGOCIO',
                         'step_badge' => '1 / 3',
-                        'title' => '¿Tienes PYME? Prepárate antes del 18 de abril',
-                        'body' => "{$countdownShort}\n\nNo dejes el orden fiscal para último día.",
-                        'cta' => 'Siguiente: cómo empezar sin estrés →',
-                        'image' => $art['geme'],
+                        'title' => '¿Llevas tu negocio en cuaderno y calculadora?',
+                        'body' => "App GEME es la app venezolana que ordena tu caja, tus ventas y tu inventario desde celular o PC.",
+                        'cta' => 'Mira cómo te ahorra horas cada día →',
+                        'image' => $art['geme_cuaderno'],
                         'continue_group' => false,
                     ],
                     [
                         'theme' => 'geme',
-                        'tag' => 'GEME ERP · PASO A PASO',
+                        'tag' => 'APP GEME · CAJA EN $ Y BS.',
                         'step_badge' => '2 / 3',
-                        'title' => 'Empieza hoy en Modo Pre-fiscal',
-                        'body' => "Organiza inventario, clientes y caja desde hoy.\n\nAl formalizarte, pasas a Modo Fiscal sin perder tus datos.",
-                        'cta' => 'Siguiente: todo lo que incluye GEME →',
+                        'title' => 'Cobra en dólares y bolívares sin sacar cuentas',
+                        'body' => "La tasa BCV se actualiza sola cada día.\n\nCobras en segundos y sabes siempre cuánto ganaste.",
+                        'cta' => 'Ideal para bodegas, tiendas, ferreterías y más →',
                         'image' => $art['geme'],
                         'continue_group' => true,
                     ],
                     [
                         'theme' => 'geme',
-                        'tag' => 'GEME ERP · TODO EN UNO',
+                        'tag' => 'APP GEME · PRUÉBALA AQUÍ',
                         'step_badge' => '3 / 3',
-                        'title' => 'Caja BCV + Libros SENIAT + Tienda Web',
-                        'body' => "Ventas en USD y Bs., inventario y nómina en un solo lugar.\n\nHecho para comercios en Venezuela.",
-                        'cta' => '¡Pregunta hoy al vendedor por una demo de GEME!',
+                        'title' => 'Ordena tu negocio desde hoy mismo',
+                        'body' => "Inventario, caja por turno, cuentas por pagar y nómina en una sola app fácil de usar.",
+                        'cta' => '¿Tienes negocio? Pregunta hoy al vendedor por App GEME',
+                        'image' => $art['geme_tienda'],
+                        'continue_group' => true,
+                    ],
+                ],
+                // Miniserie B: Prepárate antes del 18 de abril (SENIAT sin miedo)
+                [
+                    [
+                        'theme' => 'geme',
+                        'tag' => 'APP GEME · AVISO COMERCIANTES',
+                        'step_badge' => '1 / 3',
+                        'title' => '¿Tienes negocio? El 18 de abril se acerca',
+                        'body' => "{$countdownShort}\n\nNo dejes el orden de tu negocio para último día.",
+                        'cta' => 'Siguiente: cómo prepararte sin estrés →',
+                        'image' => $art['geme'],
+                        'continue_group' => false,
+                    ],
+                    [
+                        'theme' => 'geme',
+                        'tag' => 'APP GEME · LEGALÍZATE SIN ESTRÉS',
+                        'step_badge' => '2 / 3',
+                        'title' => 'Empieza hoy aunque aún no factures fiscal',
+                        'body' => "Organizas ventas, clientes y stock hoy.\n\nAl formalizarte, pasas a modo legal sin perder datos.",
+                        'cta' => 'Siguiente: todo listo para tu contador →',
+                        'image' => $art['geme_cuaderno'],
+                        'continue_group' => true,
+                    ],
+                    [
+                        'theme' => 'geme',
+                        'tag' => 'APP GEME · CERO SUSTOS SENIAT',
+                        'step_badge' => '3 / 3',
+                        'title' => 'Tus libros y reportes listos en 1 clic',
+                        'body' => "Compras, ventas e inventario en bolívares a tasa BCV real, listos para ti y tu contador.",
+                        'cta' => 'Pregunta hoy al vendedor cómo funciona App GEME',
                         'image' => $art['geme'],
                         'continue_group' => true,
                     ],
                 ],
-                // Miniserie B: Superpoderes diarios (3 folios seguidos)
+                // Miniserie C: Foto a la factura + WhatsApp + Esta misma pantalla TV!
                 [
                     [
                         'theme' => 'geme',
-                        'tag' => 'GEME ERP · PUNTO DE VENTA',
+                        'tag' => 'APP GEME · CERO TECLADO',
                         'step_badge' => '1 / 3',
-                        'title' => 'Adiós calculadora: tasa BCV automática',
-                        'body' => "Cobra en USD y Bolívares al instante.\n\nValida RIF (Módulo 11 SENIAT) y cierra caja por turno.",
-                        'cta' => 'Siguiente: escanea facturas con IA →',
-                        'image' => $art['geme'],
+                        'title' => 'Tómale una foto a la factura de tu proveedor',
+                        'body' => "App GEME lee los productos y precios sola y carga tu inventario sin copiar a mano.",
+                        'cta' => 'Menos errores, más tiempo para vender →',
+                        'image' => $art['geme_factura'],
                         'continue_group' => false,
                     ],
                     [
                         'theme' => 'geme',
-                        'tag' => 'GEME ERP · CON IA INTEGRADA',
+                        'tag' => 'APP GEME · VENDE POR WHATSAPP',
                         'step_badge' => '2 / 3',
-                        'title' => 'Toma una foto a la factura… ¡y listo!',
-                        'body' => "La lectura OCR/IA carga productos, costos y cuentas por pagar.\n\nAhorra horas de teclado cada semana.",
-                        'cta' => 'Siguiente: vende también 24/7 →',
-                        'image' => $art['ai_wonder'],
+                        'title' => 'Tu catálogo web y WhatsApp en 1 clic',
+                        'body' => "Tus clientes ven precios al día, hacen pedidos y envían Pago Móvil sin pagar comisiones.",
+                        'cta' => 'Y mira lo que hace en tu televisor →',
+                        'image' => $art['geme_tienda'],
                         'continue_group' => true,
                     ],
                     [
                         'theme' => 'geme',
-                        'tag' => 'GEME ERP · VENTAS 24/7',
+                        'tag' => 'APP GEME · ESTA MISMA PANTALLA',
                         'step_badge' => '3 / 3',
-                        'title' => 'Tu catálogo web, WhatsApp y Smart TV',
-                        'body' => "Recibe pedidos y Pago Móvil sin comisiones.\n\n¡Esta misma pantalla TV corre en GEME!",
-                        'cta' => 'Pide una demo de 3 minutos con nuestro vendedor',
-                        'image' => $art['geme'],
-                        'continue_group' => true,
-                    ],
-                ],
-                // Miniserie C: Cumplimiento SENIAT sin sustos (2 folios seguidos)
-                [
-                    [
-                        'theme' => 'geme',
-                        'tag' => 'GEME ERP · LIBROS SENIAT',
-                        'step_badge' => '1 / 2',
-                        'title' => 'Libros fiscales listos en minutos',
-                        'body' => "Libro de Compras y Ventas en Bs. (XML) + Inventario Art. 177 RLISR.\n\nTodo ordenado para ti y tu contador.",
-                        'cta' => 'Siguiente: seguridad inalterable →',
-                        'image' => $art['geme'],
-                        'continue_group' => false,
-                    ],
-                    [
-                        'theme' => 'geme',
-                        'tag' => 'GEME ERP · RESPALDO TOTAL',
-                        'step_badge' => '2 / 2',
-                        'title' => 'Seguridad SHA-256 y contingencias',
-                        'body' => "Notas de Crédito sin borrado, firma SHA-256 y reporte PDF de contingencias.",
-                        'cta' => 'Prepárate antes del 18 de abril · Pregunta por GEME',
-                        'image' => $art['geme'],
+                        'title' => '¿Te gusta este TV? ¡Tu tienda puede tenerlo!',
+                        'body' => "App GEME convierte cualquier Smart TV en tu vitrina automática con precios BCV y noticias.",
+                        'cta' => 'Pide una demo de 2 minutos aquí con el vendedor',
+                        'image' => $art['geme_tienda'],
                         'continue_group' => true,
                     ],
                 ],

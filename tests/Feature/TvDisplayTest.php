@@ -112,8 +112,16 @@ class TvDisplayTest extends TestCase
         $victoriaDaily = collect($victoriaDay['interludes'])->firstWhere('theme', 'daily');
         $this->assertStringContainsString('La Victoria', $victoriaDaily['title']);
 
-        $gemeCard = collect($victoriaDay['interludes'])->firstWhere('theme', 'geme');
-        $this->assertStringContainsString('Faltan 66 días', $gemeCard['body']);
+        $gemeBodies = collect($victoriaDay['interludes'])
+            ->where('theme', 'geme')
+            ->pluck('body')
+            ->implode("\n");
+        $this->assertStringContainsString('Faltan 66 días', $gemeBodies);
+
+        // Ningún folio TV de App GEME debe usar la sigla confusa "ERP"
+        $gemeTags = collect($victoriaDay['interludes'])->where('theme', 'geme')->pluck('tag')->implode(' ');
+        $this->assertStringContainsString('APP GEME', $gemeTags);
+        $this->assertStringNotContainsString('ERP', $gemeTags);
     }
 
     public function test_live_mode_validates_url_and_serves_hls_mp4_and_webrtc_streams(): void
