@@ -203,18 +203,20 @@
                                     </div>
                                 </div>
 
-                                <div class="small fw-semibold mb-2">Temáticas activas y frecuencia relativa (rotan cada día):</div>
+                                <div class="small fw-semibold mb-2">Temáticas activas y frecuencia relativa (rotan cada día / noticias cada 2 h):</div>
                                 @php
                                     $topicDefs = [
-                                        'daily' => 'Tema del día, efemérides y clima en vivo',
-                                        'zone'  => 'Naturaleza y cultura local (Zuata, aves, La Llora, Henri Pittier…)',
-                                        'humor' => 'Pausa para sonreír (humor tecnológico limpio)',
-                                        'ia'    => 'Datos sorprendentes de IA y tecnología',
-                                        'geme'  => 'GEME ERP para PYMEs + cuenta regresiva 19 de abril (SENIAT)',
+                                        'cyber'     => 'Noticias en vivo · Ciberseguridad (fuentes abiertas, cada 2 h)',
+                                        'tech_news' => 'Noticias en vivo · Internet, Redes e IA (fuentes abiertas, cada 2 h)',
+                                        'geme'      => 'Miniseries GEME ERP para PYMEs + cuenta regresiva 19 de abril (SENIAT)',
+                                        'zone'      => 'Naturaleza y cultura local (Zuata, aves, La Llora, Henri Pittier…)',
+                                        'daily'     => 'Tema del día, efemérides y clima en vivo',
+                                        'humor'     => 'Pausa para sonreír (humor tecnológico limpio)',
+                                        'ia'        => 'Curiosidades de IA y tecnología',
                                     ];
                                     $weights = $config['topic_weights'] ?? \App\Services\TvDisplayService::DEFAULT_TOPIC_WEIGHTS;
                                 @endphp
-                                <div class="d-flex flex-column gap-2 mb-2">
+                                <div class="d-flex flex-column gap-2 mb-3">
                                     @foreach($topicDefs as $tpKey => $tpLabel)
                                         @php
                                             $tpChecked = in_array($tpKey, $config['topics'], true);
@@ -233,6 +235,27 @@
                                             </select>
                                         </div>
                                     @endforeach
+                                </div>
+
+                                <div class="border rounded p-2 mb-2 bg-light">
+                                    <div class="small fw-semibold mb-1"><i class="bi bi-rss text-warning"></i> Fuentes abiertas fiables en español (RSS/Atom, actualizadas cada 2 h):</div>
+                                    <div class="row g-1">
+                                        @foreach($newsCatalog as $srcKey => $srcMeta)
+                                            <div class="col-sm-6">
+                                                <div class="form-check mb-0">
+                                                    <input class="form-check-input" type="checkbox" name="news_sources[]" value="{{ $srcKey }}" id="ns_{{ $srcKey }}" @checked(in_array($srcKey, $config['news_sources'] ?? [], true))>
+                                                    <label class="form-check-label small" for="ns_{{ $srcKey }}">
+                                                        {{ $srcMeta['name'] }}
+                                                        <span class="text-muted">({{ $srcMeta['topic'] === 'cyber' ? 'Ciber' : 'Internet/Tech' }})</span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                    <div class="form-check mt-2 pt-1 border-top">
+                                        <input class="form-check-input" type="checkbox" name="refresh_news_now" value="1" id="refresh_news_now">
+                                        <label class="form-check-label small text-primary fw-semibold" for="refresh_news_now">Forzar descarga fresca de titulares al guardar</label>
+                                    </div>
                                 </div>
 
                                 <div class="form-check border-top pt-2">

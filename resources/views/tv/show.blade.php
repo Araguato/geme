@@ -573,12 +573,14 @@
   var WEATHER_CACHE_KEY = 'geme_tv_weather_v1';
 
   var THEME_STYLES = {
-    geme:   { accent: '#fbbf24', bg: 'linear-gradient(135deg, #1b1507 0%, #0b2938 60%, #071926 100%)', tagBg: '#92400e', tagFg: '#fef3c7', ctaBg: '#f59e0b', ctaLine: '#fde68a', ctaFg: '#090d16' },
-    humor:  { accent: '#fb923c', bg: 'linear-gradient(135deg, #2e1065 0%, #4c1d95 55%, #1e1b4b 100%)', tagBg: '#9a3412', tagFg: '#ffedd5', ctaBg: '#fb923c', ctaLine: '#fed7aa', ctaFg: '#1c0a00' },
-    zuata:  { accent: '#34d399', bg: 'linear-gradient(135deg, #052e16 0%, #065f46 55%, #042f2e 100%)', tagBg: '#064e3b', tagFg: '#d1fae5', ctaBg: '#10b981', ctaLine: '#a7f3d0', ctaFg: '#022c22' },
-    ia:     { accent: '#c084fc', bg: 'linear-gradient(135deg, #170b3b 0%, #1e1b4b 55%, #0f172a 100%)', tagBg: '#581c87', tagFg: '#f3e8ff', ctaBg: '#a855f7', ctaLine: '#e9d5ff', ctaFg: '#ffffff' },
-    daily:  { accent: '#38bdf8', bg: 'linear-gradient(135deg, #082f49 0%, #0c4a6e 55%, #0f172a 100%)', tagBg: '#0369a1', tagFg: '#e0f2fe', ctaBg: '#38bdf8', ctaLine: '#bae6fd', ctaFg: '#082f49' },
-    notice: { accent: '#fb7185', bg: 'linear-gradient(135deg, #4c0519 0%, #881337 55%, #2e0716 100%)', tagBg: '#9f1239', tagFg: '#ffe4e6', ctaBg: '#fbbf24', ctaLine: '#fef3c7', ctaFg: '#1f0900' }
+    cyber:     { accent: '#f43f5e', bg: 'linear-gradient(135deg, #2b0914 0%, #0b1e38 60%, #07101f 100%)', tagBg: '#9f1239', tagFg: '#ffe4e6', ctaBg: '#22d3ee', ctaLine: '#bae6fd', ctaFg: '#04101f' },
+    tech_news: { accent: '#38bdf8', bg: 'linear-gradient(135deg, #092044 0%, #1d356b 55%, #0a1428 100%)', tagBg: '#0369a1', tagFg: '#e0f2fe', ctaBg: '#e0f2fe', ctaLine: '#7dd3fc', ctaFg: '#082f49' },
+    geme:      { accent: '#fbbf24', bg: 'linear-gradient(135deg, #1b1507 0%, #0b2938 60%, #071926 100%)', tagBg: '#92400e', tagFg: '#fef3c7', ctaBg: '#f59e0b', ctaLine: '#fde68a', ctaFg: '#090d16' },
+    humor:     { accent: '#fb923c', bg: 'linear-gradient(135deg, #2e1065 0%, #4c1d95 55%, #1e1b4b 100%)', tagBg: '#9a3412', tagFg: '#ffedd5', ctaBg: '#fb923c', ctaLine: '#fed7aa', ctaFg: '#1c0a00' },
+    zuata:     { accent: '#34d399', bg: 'linear-gradient(135deg, #052e16 0%, #065f46 55%, #042f2e 100%)', tagBg: '#064e3b', tagFg: '#d1fae5', ctaBg: '#10b981', ctaLine: '#a7f3d0', ctaFg: '#022c22' },
+    ia:        { accent: '#c084fc', bg: 'linear-gradient(135deg, #170b3b 0%, #1e1b4b 55%, #0f172a 100%)', tagBg: '#581c87', tagFg: '#f3e8ff', ctaBg: '#a855f7', ctaLine: '#e9d5ff', ctaFg: '#ffffff' },
+    daily:     { accent: '#38bdf8', bg: 'linear-gradient(135deg, #082f49 0%, #0c4a6e 55%, #0f172a 100%)', tagBg: '#0369a1', tagFg: '#e0f2fe', ctaBg: '#38bdf8', ctaLine: '#bae6fd', ctaFg: '#082f49' },
+    notice:    { accent: '#fb7185', bg: 'linear-gradient(135deg, #4c0519 0%, #881337 55%, #2e0716 100%)', tagBg: '#9f1239', tagFg: '#ffe4e6', ctaBg: '#fbbf24', ctaLine: '#fef3c7', ctaFg: '#1f0900' }
   };
 
   var payload = @json($initialPayload);

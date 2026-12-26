@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Category;
 use App\Services\TvDisplayService;
+use App\Services\TvNewsFeedService;
 use Illuminate\Http\Request;
 
 class TvDisplayController extends Controller
@@ -56,6 +57,7 @@ class TvDisplayController extends Controller
             'config' => $config,
             'categories' => $categories,
             'categoryGroups' => $categoryGroups,
+            'newsCatalog' => TvNewsFeedService::catalog(),
             'tvUrl' => route('tv.show'),
         ]);
     }
@@ -81,6 +83,9 @@ class TvDisplayController extends Controller
             'topics.*' => ['in:' . implode(',', TvDisplayService::VALID_TOPICS)],
             'topic_weights' => ['nullable', 'array'],
             'topic_weights.*' => ['integer', 'min:1', 'max:4'],
+            'news_sources' => ['nullable', 'array'],
+            'news_sources.*' => ['in:' . implode(',', TvNewsFeedService::validSourceKeys())],
+            'refresh_news_now' => ['nullable', 'boolean'],
             'zone' => ['required', 'in:' . implode(',', TvDisplayService::VALID_ZONES)],
             'weather_enabled' => ['nullable', 'boolean'],
             'custom_notices_text' => ['nullable', 'string', 'max:2000'],
@@ -110,6 +115,7 @@ class TvDisplayController extends Controller
             'interlude_every' => (int) $validated['interlude_every'],
             'topics' => $validated['topics'] ?? [],
             'topic_weights' => $validated['topic_weights'] ?? [],
+            'news_sources' => $validated['news_sources'] ?? [],
             'zone' => $validated['zone'],
             'weather_enabled' => $request->boolean('weather_enabled'),
             'custom_notices_text' => $validated['custom_notices_text'] ?? '',
@@ -120,6 +126,10 @@ class TvDisplayController extends Controller
             'live_layout' => $validated['live_layout'] ?? 'lbar',
             'live_muted' => $request->boolean('live_muted'),
         ]);
+
+        if ($request->boolean('refresh_news_now')) {
+            app(TvNewsFeedService::class)->clearCache();
+        }
 
         AuditLog::create([
             'user_id' => $request->user()->id,

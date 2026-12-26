@@ -8,8 +8,11 @@ use App\Models\Product;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\TvDisplayService;
+use App\Services\TvNewsFeedService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class TvDisplayTest extends TestCase
@@ -220,5 +223,68 @@ class TvDisplayTest extends TestCase
 
         $json = $this->get('/tv/data')->assertOk()->json();
         $this->assertSame(2, $json['config']['mode']);
+    }
+
+    public function test_open_rss_cybersecurity_and_tech_feeds_are_parsed_sanitized_and_included(): void
+    {
+        Cache::flush();
+
+        $rssCyber = <<<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>MuySeguridad</title>
+  <item>
+    <title>Alerta critica de phishing en WhatsApp para comercios</title>
+    <description><![CDATA[<p>Expertos recomiendan activar <b>2FA</b> y verificar enlaces antes de abrirlos.</p>]]></description>
+    <pubDate>Fri, 25 Dec 2026 14:00:00 +0000</pubDate>
+  </item>
+</channel></rss>
+XML;
+
+        $atomTech = <<<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Genbeta</title>
+  <entry>
+    <title>Como proteger tu Wi-Fi domestico y mejorar la velocidad de red</title>
+    <summary type="html">&lt;p&gt;Guia practica de canales Wi-Fi y cifrado WPA3 para cualquier hogar o tienda.&lt;/p&gt;</summary>
+    <updated>2026-12-25T12:00:00Z</updated>
+  </entry>
+</feed>
+XML;
+
+        Http::fake([
+            'https://www.muyseguridad.net/*' => Http::response($rssCyber, 200),
+            'https://www.genbeta.com/*' => Http::response($atomTech, 200),
+            '*' => Http::response('', 500),
+        ]);
+
+        $admin = $this->makeUser('admin');
+        $this->actingAs($admin)->post('/settings/tv', [
+            'enabled' => 1,
+            'mode' => 3,
+            'seconds' => 7,
+            'interludes_enabled' => 1,
+            'interlude_every' => 4,
+            'topics' => ['cyber', 'tech_news', 'geme'],
+            'topic_weights' => ['cyber' => 4, 'tech_news' => 3, 'geme' => 2],
+            'news_sources' => ['muyseguridad', 'genbeta'],
+            'zone' => 'zuata_aragua',
+        ])->assertRedirect('/settings/tv');
+
+        $json = $this->get('/tv/data')->assertOk()->json();
+        $interludes = collect($json['interludes']);
+
+        $cyberCard = $interludes->firstWhere('theme', 'cyber');
+        $techCard = $interludes->firstWhere('theme', 'tech_news');
+
+        $this->assertNotNull($cyberCard);
+        $this->assertStringContainsString('MUYSEGURIDAD', $cyberCard['tag']);
+        $this->assertStringContainsString('Alerta critica de phishing', $cyberCard['title']);
+        $this->assertStringNotContainsString('<p>', $cyberCard['body']);
+        $this->assertStringNotContainsString('<b>', $cyberCard['body']);
+
+        $this->assertNotNull($techCard);
+        $this->assertStringContainsString('GENBETA', $techCard['tag']);
+        $this->assertStringContainsString('proteger tu Wi-Fi', $techCard['title']);
     }
 }

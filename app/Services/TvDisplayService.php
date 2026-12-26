@@ -13,18 +13,30 @@ use Carbon\Carbon;
  */
 class TvDisplayService
 {
-    public const VALID_TOPICS = ['geme', 'humor', 'zone', 'ia', 'daily'];
+    public const VALID_TOPICS = ['cyber', 'tech_news', 'geme', 'humor', 'zone', 'ia', 'daily'];
     public const VALID_ZONES = ['zuata_aragua', 'venezuela', 'none'];
     public const VALID_LIVE_LAYOUTS = ['lbar', 'fullscreen'];
     public const VALID_MODES = [1, 2, 3];
     public const DEFAULT_TOPIC_WEIGHTS = [
-        'daily' => 1,
+        'cyber' => 3,
+        'tech_news' => 3,
+        'geme' => 3,
         'zone' => 2,
         'humor' => 1,
         'ia' => 1,
-        'geme' => 2,
+        'daily' => 1,
     ];
     public const SENIAT_DEADLINE = '2027-04-19';
+
+    public function __construct(
+        private readonly ?TvNewsFeedService $newsFeed = null
+    ) {
+    }
+
+    private function newsService(): TvNewsFeedService
+    {
+        return $this->newsFeed ?? app(TvNewsFeedService::class);
+    }
 
     public function isEnabled(): bool
     {
@@ -55,6 +67,13 @@ class TvDisplayService
                     $topicWeights[$tp] = max(1, min(4, (int) $rawWeights[$tp]));
                 }
             }
+        }
+
+        $rawSources = json_decode((string) Setting::get('tv_display_news_sources', ''), true);
+        if (! is_array($rawSources)) {
+            $newsSources = TvNewsFeedService::validSourceKeys();
+        } else {
+            $newsSources = array_values(array_intersect(TvNewsFeedService::validSourceKeys(), $rawSources));
         }
 
         $notices = json_decode((string) Setting::get('tv_display_custom_notices', '[]'), true);
@@ -94,6 +113,7 @@ class TvDisplayService
             'interlude_every' => $every,
             'topics' => $topics,
             'topic_weights' => $topicWeights,
+            'news_sources' => $newsSources,
             'zone' => $zone,
             'weather_enabled' => Setting::get('tv_display_weather_enabled', '1') === '1',
             'custom_notices' => $notices,
@@ -142,6 +162,11 @@ class TvDisplayService
             }
         }
         Setting::set('tv_display_topic_weights', json_encode($weights));
+
+        if (array_key_exists('news_sources', $data)) {
+            $sources = array_values(array_intersect(TvNewsFeedService::validSourceKeys(), (array) $data['news_sources']));
+            Setting::set('tv_display_news_sources', json_encode($sources));
+        }
 
         $zone = (string) ($data['zone'] ?? 'zuata_aragua');
         Setting::set('tv_display_zone', in_array($zone, self::VALID_ZONES, true) ? $zone : 'zuata_aragua');
@@ -310,6 +335,7 @@ class TvDisplayService
             'humor_battery' => asset('images/tv/interlude_humor_battery.jpg'),
             'humor_wireless' => asset('images/tv/interlude_humor_wireless.jpg'),
             'ai_wonder' => asset('images/tv/interlude_ai_wonder.jpg'),
+            'cyber' => asset('images/tv/interlude_cybersecurity.jpg'),
         ];
 
         $pools = [];
@@ -336,6 +362,57 @@ class TvDisplayService
         // 2. Tema del día / Efeméride automática
         if (in_array('daily', $topics, true)) {
             $pools['daily'] = [$this->dailyThemeCard($now, $zone, $bcvRate, $art)];
+        }
+
+        // 2b. Noticias en vivo de Ciberseguridad (fuentes abiertas fiables en español, caché 2 h)
+        $enabledSources = $config['news_sources'] ?? TvNewsFeedService::validSourceKeys();
+        if (in_array('cyber', $topics, true)) {
+            $cyberNews = $this->newsService()->fetchForTopic('cyber', $enabledSources, 8);
+            if (! empty($cyberNews)) {
+                $pools['cyber'] = array_map(fn ($item) => [[
+                    'theme' => 'cyber',
+                    'tag' => 'CIBERSEGURIDAD · ' . mb_strtoupper($item['source']) . ' · ' . $item['date_label'],
+                    'title' => $item['title'],
+                    'body' => $item['summary'],
+                    'cta' => 'Fuente abierta: ' . $item['source'] . ' · Actualizado automáticamente',
+                    'image' => $art['cyber'],
+                ]], $cyberNews);
+            } else {
+                // Respaldo seguro si temporalmente no hay salida externa
+                $pools['cyber'] = [
+                    [[
+                        'theme' => 'cyber',
+                        'tag' => 'CIBERSEGURIDAD · CONSEJO CLAVE',
+                        'title' => 'Activa la verificación en 2 pasos (2FA)',
+                        'body' => "Incluso si alguien adivina tu clave, el segundo código en tu teléfono bloquea el acceso no autorizado.",
+                        'cta' => 'Protege tu WhatsApp, correo y banca hoy mismo',
+                        'image' => $art['cyber'],
+                    ]],
+                    [[
+                        'theme' => 'cyber',
+                        'tag' => 'CIBERSEGURIDAD · ALERTA PHISHING',
+                        'title' => 'Nunca abras enlaces urgentes de "premios" o bancos',
+                        'body' => "Revisa siempre la dirección web real antes de ingresar contraseñas o códigos de confirmación.",
+                        'cta' => 'La prevención es el mejor antivirus para personas y PYMEs',
+                        'image' => $art['cyber'],
+                    ]],
+                ];
+            }
+        }
+
+        // 2c. Noticias en vivo de Internet, Redes, IA y Tecnología (fuentes abiertas fiables en español)
+        if (in_array('tech_news', $topics, true)) {
+            $techNews = $this->newsService()->fetchForTopic('tech_news', $enabledSources, 8);
+            if (! empty($techNews)) {
+                $pools['tech_news'] = array_map(fn ($item) => [[
+                    'theme' => 'tech_news',
+                    'tag' => 'INTERNET Y TECH · ' . mb_strtoupper($item['source']) . ' · ' . $item['date_label'],
+                    'title' => $item['title'],
+                    'body' => $item['summary'],
+                    'cta' => 'Fuente abierta: ' . $item['source'] . ' · Actualidad tecnológica',
+                    'image' => $art['ai_wonder'],
+                ]], $techNews);
+            }
         }
 
         // 3. Miniseries GEME ERP para PYMEs (2-3 folios cortos consecutivos por bloque, fáciles de leer en TV)
@@ -546,7 +623,7 @@ class TvDisplayService
         // nunca se repiten dos bloques independientes del mismo tema seguidos cuando hay otros activos.
         $weights = $config['topic_weights'] ?? self::DEFAULT_TOPIC_WEIGHTS;
         $result = [];
-        $maxBlocks = 16;
+        $maxBlocks = 24;
 
         // Avisos personalizados siempre primero
         if (! empty($pools['notice'])) {
@@ -559,7 +636,7 @@ class TvDisplayService
         }
 
         $activeKeys = array_values(array_filter(
-            ['geme', 'zone', 'humor', 'ia', 'daily'],
+            ['cyber', 'tech_news', 'geme', 'zone', 'humor', 'ia', 'daily'],
             fn ($k) => ! empty($pools[$k])
         ));
 
