@@ -333,6 +333,29 @@
     background: #f59e0b; border: 2px solid #fde68a; color: #090d16;
   }
 
+  /* Full-screen 16:9 infographic/UI showcase slide (para mostrar físicamente App GEME) */
+  .interlude-full {
+    width: 100%; height: 100%;
+    border-radius: 26px; border: 4px solid #fbbf24;
+    background: #060f1c; overflow: hidden;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    position: relative;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.62);
+  }
+  .interlude-full img {
+    width: 100%; height: 100%;
+    object-fit: contain; display: block;
+  }
+  .interlude-full-step {
+    position: absolute; top: 18px; right: 20px;
+    background: #fbbf24; color: #090d16;
+    padding: 7px 16px; border-radius: 999px;
+    font-size: 16px; font-size: 2.1vh; font-weight: 900;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+  }
+
   /* Bottom bar + progress */
   .bottombar {
     display: -webkit-flex; display: flex;
@@ -1038,23 +1061,31 @@
     } else if (s.type === 'interlude') {
       var il = s.item;
       var st = THEME_STYLES[il.theme] || THEME_STYLES.geme;
-      var weatherHtml = (il.show_weather && weatherInfo)
-        ? '<div class="il-weather-box">' + esc(weatherInfo.icon) + ' ' + weatherInfo.temp + '\u00B0C · ' + esc(weatherInfo.desc) + ' en ' + esc(weatherInfo.label) + '</div>'
-        : '';
       var stepHtml = il.step_badge
         ? '<div class="il-step-badge" style="background:' + st.accent + ';color:#090d16;">' + esc(il.step_badge) + '</div>'
         : '';
-      stageEl.innerHTML = '<div class="slide">'
-        + '<div class="interlude-card' + (il.flip ? ' flip' : '') + '" style="border-color:' + st.accent + ';background:' + st.bg + ';">'
-        + '<div class="il-media" style="border-color:' + st.accent + ';"><img src="' + esc(il.image) + '" alt="' + esc(il.title) + '"></div>'
-        + '<div class="il-content">'
-        + '<div class="il-header-row"><div class="il-tag" style="border-color:' + st.accent + ';background:' + st.tagBg + ';color:' + (st.tagFg || '#ffffff') + ';">' + esc(il.tag) + '</div>' + stepHtml + '</div>'
-        + '<h2 class="il-title">' + esc(il.title) + '</h2>'
-        + '<div class="il-divider" style="background:' + st.accent + ';"></div>'
-        + '<p class="il-body">' + esc(il.body) + '</p>'
-        + weatherHtml
-        + '<div class="il-cta" style="background:' + st.ctaBg + ';border-color:' + st.ctaLine + ';color:' + st.ctaFg + ';">' + esc(il.cta) + '</div>'
-        + '</div></div></div>';
+      if (il.full_visual) {
+        var fullStep = il.step_badge ? '<div class="interlude-full-step">' + esc(il.step_badge) + '</div>' : '';
+        stageEl.innerHTML = '<div class="slide"><div class="interlude-full" style="border-color:' + st.accent + ';">'
+          + '<img src="' + esc(il.image) + '" alt="' + esc(il.title) + '">'
+          + fullStep
+          + '</div></div>';
+      } else {
+        var weatherHtml = (il.show_weather && weatherInfo)
+          ? '<div class="il-weather-box">' + esc(weatherInfo.icon) + ' ' + weatherInfo.temp + '\u00B0C · ' + esc(weatherInfo.desc) + ' en ' + esc(weatherInfo.label) + '</div>'
+          : '';
+        stageEl.innerHTML = '<div class="slide">'
+          + '<div class="interlude-card' + (il.flip ? ' flip' : '') + '" style="border-color:' + st.accent + ';background:' + st.bg + ';">'
+          + '<div class="il-media" style="border-color:' + st.accent + ';"><img src="' + esc(il.image) + '" alt="' + esc(il.title) + '"></div>'
+          + '<div class="il-content">'
+          + '<div class="il-header-row"><div class="il-tag" style="border-color:' + st.accent + ';background:' + st.tagBg + ';color:' + (st.tagFg || '#ffffff') + ';">' + esc(il.tag) + '</div>' + stepHtml + '</div>'
+          + '<h2 class="il-title">' + esc(il.title) + '</h2>'
+          + '<div class="il-divider" style="background:' + st.accent + ';"></div>'
+          + '<p class="il-body">' + esc(il.body) + '</p>'
+          + weatherHtml
+          + '<div class="il-cta" style="background:' + st.ctaBg + ';border-color:' + st.ctaLine + ';color:' + st.ctaFg + ';">' + esc(il.cta) + '</div>'
+          + '</div></div></div>';
+      }
     } else if (s.type === 'single') {
       var p = s.items[0];
       var badgeCls = p.in_stock ? 'badge badge-stock' : 'badge badge-order';
@@ -1136,8 +1167,9 @@
 
       var dateChanged = fresh.date_key !== payload.date_key;
       var liveChanged = liveSignature(fresh) !== liveSignature(payload);
+      var versionChanged = fresh.content_version && fresh.content_version !== payload.content_version;
 
-      if (applyImmediately || dateChanged || liveChanged) {
+      if (applyImmediately || dateChanged || liveChanged || versionChanged) {
         payload = fresh;
         pendingPayload = null;
         buildSlides();
