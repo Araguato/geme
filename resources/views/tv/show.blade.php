@@ -534,7 +534,7 @@
     .ctrl-btn { padding: 5px 9px; font-size: 12px; }
   }
 </style>
-<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js"></script>
 </head>
 <body>
 <div class="app" id="app">

@@ -104,7 +104,7 @@
                                 </button>
                             </div>
                             <div class="form-text">
-                                <strong>Recomendado para móviles y máxima compatibilidad:</strong> HLS (<code>.m3u8</code>). Para latencia menor a 1 segundo usa la ruta <code>/webrtc/.../</code>.
+                                <strong>Recomendado para Webcast con chat interactivo (iPhone, Android y PC):</strong> <strong>WebRTC (&lt;1 s)</strong> (<code>https://live.quorixtech.eu/webrtc/live/</code>). También funciona con <strong>HLS</strong> (<code>.m3u8</code>) con respaldo automático a WebRTC en iPhone.
                             </div>
                         </div>
                     </div>

@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $config['title'] }} · Webcast en Vivo</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js"></script>
     <style>
         :root {
             --bg: #08101e;
@@ -720,7 +720,25 @@
             });
         }
 
-        function attachHls(url) {
+        function deriveWebrtcFallback(hlsUrl) {
+            const m = String(hlsUrl || '').match(/^(https?:\/\/[^/]+)\/hls\/(.+?)\/index\.m3u8/i);
+            if (!m) return '';
+            return m[1] + '/webrtc/' + m[2].replace(/^\/+|\/+$/g, '') + '/?controls=1&muted=1&autoplay=1';
+        }
+
+        function switchToIframe(url) {
+            stopPlayer();
+            els.standby.style.display = 'none';
+            els.iframe.style.display = 'block';
+            let embedUrl = url;
+            if (embedUrl.indexOf('/webrtc/') !== -1 && embedUrl.indexOf('?') === -1) {
+                embedUrl += '?controls=1&muted=1&autoplay=1';
+            }
+            els.iframe.src = embedUrl;
+        }
+
+        function attachHls(url, attempt) {
+            const tries = attempt || 1;
             if (hlsInstance) {
                 try { hlsInstance.destroy(); } catch (_) {}
                 hlsInstance = null;
@@ -750,21 +768,35 @@
                     if (data && data.fatal) {
                         try { hlsInstance.destroy(); } catch (_) {}
                         hlsInstance = null;
+                        // If HLS fails repeatedly (e.g. mobile codec mismatch), auto-fallback to WebRTC player
+                        const webrtcFallback = deriveWebrtcFallback(url);
+                        if (webrtcFallback && tries >= 2 && data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
+                            switchToIframe(webrtcFallback);
+                            return;
+                        }
                         els.standby.style.display = 'flex';
                         els.standbyTitle.textContent = 'Conectando con la transmisión en vivo...';
                         els.standbyMsg.textContent = 'Si el presentador está arrancando el video, se conectará solo en unos segundos.';
                         retryTimer = setTimeout(() => {
-                            if (activeStreamKey === 'hls|' + url) attachHls(url);
-                        }, 4000);
+                            if (activeStreamKey === 'hls|' + url) attachHls(url, tries + 1);
+                        }, 3500);
                     }
                 });
-            } else if (els.video.canPlayType('application/vnd.apple.mpegurl')) {
-                els.video.src = url;
-                els.video.addEventListener('loadedmetadata', startPlay, { once: true });
             } else {
-                els.standby.style.display = 'flex';
-                els.standbyTitle.textContent = 'Tu navegador no soporta video HLS';
-                els.standbyMsg.textContent = 'Abre este enlace en Chrome, Safari o Edge para ver la transmisión.';
+                // iOS Safari / browsers without MSE: prefer WebRTC player for MediaMTX streams (supports Opus + <1s latency)
+                const webrtcFallback = deriveWebrtcFallback(url);
+                if (webrtcFallback) {
+                    switchToIframe(webrtcFallback);
+                    return;
+                }
+                if (els.video.canPlayType('application/vnd.apple.mpegurl')) {
+                    els.video.src = url;
+                    els.video.addEventListener('loadedmetadata', startPlay, { once: true });
+                } else {
+                    els.standby.style.display = 'flex';
+                    els.standbyTitle.textContent = 'Tu navegador no soporta video HLS';
+                    els.standbyMsg.textContent = 'Abre este enlace en Chrome, Safari o Edge para ver la transmisión.';
+                }
             }
         }
 
