@@ -458,6 +458,11 @@
             <button type="button" class="wc-btn" id="wc-share-btn">
                 <i class="bi bi-share"></i> Compartir enlace
             </button>
+            @if($isAdmin && $studioUrl)
+                <a href="{{ $studioUrl }}" class="wc-btn" style="background:#b91c1c; border-color:#f87171; color:#fff;">
+                    <i class="bi bi-camera-video-fill"></i> Estudio (Transmitir)
+                </a>
+            @endif
             @if($isAdmin && $settingsUrl)
                 <a href="{{ $settingsUrl }}" class="wc-btn">
                     <i class="bi bi-sliders"></i> Panel Webcast

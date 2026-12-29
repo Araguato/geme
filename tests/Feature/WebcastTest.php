@@ -38,7 +38,12 @@ class WebcastTest extends TestCase
         $admin = $this->makeUser('admin');
 
         $this->actingAs($cajero)->get('/settings/webcast')->assertForbidden();
+        $this->actingAs($cajero)->get('/settings/webcast/studio')->assertForbidden();
         $this->actingAs($admin)->get('/settings/webcast')->assertOk()->assertSee('Sala Webcast');
+        $this->actingAs($admin)->get('/settings/webcast/studio')
+            ->assertOk()
+            ->assertSee('Estudio Webcast')
+            ->assertSee('Compartir Navegador / Pantalla');
     }
 
     public function test_guest_can_view_and_comment_without_login_and_private_contact_is_not_leaked(): void

@@ -25,7 +25,48 @@ class WebcastController extends Controller
             'stateUrl' => route('webcast.state'),
             'postUrl' => route('webcast.messages.store'),
             'settingsUrl' => $isAdmin ? route('settings.webcast.edit') : null,
+            'studioUrl' => $isAdmin ? route('settings.webcast.studio') : null,
         ]);
+    }
+
+    public function studio(Request $request, WebcastService $webcast)
+    {
+        $config = $webcast->getConfig();
+        $user = $request->user();
+
+        // Derive default WHIP publish URL from configured playback URL
+        $defaultWhipUrl = $this->deriveWhipUrl($config['stream_url']);
+
+        return view('webcast.studio', [
+            'config' => $config,
+            'defaultWhipUrl' => $defaultWhipUrl,
+            'hostDisplayName' => $user?->name ?: 'Anfitrión',
+            'webcastUrl' => route('webcast.show'),
+            'settingsUrl' => route('settings.webcast.edit'),
+            'stateUrl' => route('webcast.state'),
+            'postUrl' => route('webcast.messages.store'),
+            'initialState' => $webcast->isEnabled() ? $webcast->buildStatePayload() : null,
+        ]);
+    }
+
+    private function deriveWhipUrl(string $streamUrl): string
+    {
+        $url = trim($streamUrl);
+        if ($url === '') {
+            return 'https://live.quorixtech.eu/webrtc/live/whip';
+        }
+
+        // Example: https://live.quorixtech.eu/hls/live/index.m3u8 -> https://live.quorixtech.eu/webrtc/live/whip
+        if (preg_match('#^(https?://[^/]+)/hls/(.+?)/index\.m3u8#i', $url, $m)) {
+            return rtrim($m[1], '/') . '/webrtc/' . trim($m[2], '/') . '/whip';
+        }
+
+        // Example: https://live.quorixtech.eu/webrtc/live/ -> https://live.quorixtech.eu/webrtc/live/whip
+        if (preg_match('#^(https?://[^/]+/webrtc/.+?)(?:/publish|/whip)?/?(?:\?.*)?$#i', $url, $m)) {
+            return rtrim($m[1], '/') . '/whip';
+        }
+
+        return 'https://live.quorixtech.eu/webrtc/live/whip';
     }
 
     public function state(Request $request, WebcastService $webcast)

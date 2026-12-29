@@ -9,7 +9,10 @@
                 Un solo enlace público para mostrar App GEME o dar charlas en vivo con comentarios y preguntas en tiempo real, sin que el visitante necesite registro ni clave.
             </div>
         </div>
-        <div class="d-flex gap-2 align-items-center">
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+            <a href="{{ route('settings.webcast.studio') }}" target="_blank" rel="noopener" class="btn btn-danger">
+                <i class="bi bi-camera-video-fill"></i> Abrir Estudio (Cámara + Compartir Navegador)
+            </a>
             @if($config['enabled'] && $config['is_live'] && $config['stream_url'] !== '')
                 <span class="badge bg-danger fs-6"><i class="bi bi-record-circle"></i> EN VIVO</span>
             @endif
@@ -146,9 +149,12 @@
             <button type="submit" class="btn btn-primary btn-lg">
                 <i class="bi bi-save"></i> Guardar Sala Webcast
             </button>
+            <a href="{{ route('settings.webcast.studio') }}" target="_blank" rel="noopener" class="btn btn-danger btn-lg">
+                <i class="bi bi-camera-video-fill"></i> Abrir Estudio (Transmitir Pantalla + Cámara)
+            </a>
             @if($config['enabled'])
                 <a href="{{ $webcastUrl }}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-lg">
-                    <i class="bi bi-broadcast"></i> Entrar como Anfitrión (moderar en vivo)
+                    <i class="bi bi-broadcast"></i> Ver Sala como Invitado
                 </a>
             @endif
         </div>

@@ -360,6 +360,7 @@ Route::middleware(['auth', $adminOnly])->group(function () {
 
     // Sala Webcast interactiva (video en vivo + chat público sin clave)
     Route::get('settings/webcast', [WebcastController::class, 'edit'])->name('settings.webcast.edit');
+    Route::get('settings/webcast/studio', [WebcastController::class, 'studio'])->name('settings.webcast.studio');
     Route::post('settings/webcast', [WebcastController::class, 'update'])->name('settings.webcast.update');
     Route::post('settings/webcast/messages/{message}/pin', [WebcastController::class, 'pinMessage'])->name('settings.webcast.messages.pin');
     Route::post('settings/webcast/messages/{message}/hide', [WebcastController::class, 'hideMessage'])->name('settings.webcast.messages.hide');
