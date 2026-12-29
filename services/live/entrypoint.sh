@@ -21,9 +21,13 @@ PASS_HASH=$(printf '%s' "$PUBLISH_PASS" | openssl dgst -binary -sha256 | openssl
 ORIG_ESC=$(esc_yaml "$ALLOW_ORIGIN")
 
 ADDITIONAL_HOSTS_YAML="[]"
+ALLOW_ORIGINS_YAML="['${ORIG_ESC}']"
 if [ -n "$PUBLIC_HOST" ]; then
     HOST_ESC=$(esc_yaml "$PUBLIC_HOST")
     ADDITIONAL_HOSTS_YAML="['${HOST_ESC}']"
+    if [ "$ALLOW_ORIGIN" != "*" ] && [ "$ALLOW_ORIGIN" != "https://${PUBLIC_HOST}" ]; then
+        ALLOW_ORIGINS_YAML="['${ORIG_ESC}', 'https://${HOST_ESC}']"
+    fi
 fi
 
 cat > /tmp/mediamtx.yml <<EOF
@@ -38,7 +42,7 @@ rtmpAddress: :1935
 
 hls: yes
 hlsAddress: 127.0.0.1:8888
-hlsAllowOrigins: ['${ORIG_ESC}']
+hlsAllowOrigins: ${ALLOW_ORIGINS_YAML}
 hlsVariant: lowLatency
 hlsSegmentCount: 7
 hlsSegmentDuration: 1s
@@ -46,7 +50,7 @@ hlsPartDuration: 200ms
 
 webrtc: yes
 webrtcAddress: 127.0.0.1:8889
-webrtcAllowOrigins: ['${ORIG_ESC}']
+webrtcAllowOrigins: ${ALLOW_ORIGINS_YAML}
 webrtcLocalUDPAddress: :8189
 webrtcLocalTCPAddress: :8189
 webrtcAdditionalHosts: ${ADDITIONAL_HOSTS_YAML}
