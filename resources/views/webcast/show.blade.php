@@ -139,13 +139,35 @@
             position: relative;
             width: 100%;
             aspect-ratio: 16 / 9;
-            max-height: calc(100vh - 205px);
             background: #020617;
             border-radius: 14px;
             overflow: hidden;
             border: 1px solid var(--border);
             box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+            flex-shrink: 0;
         }
+        .wc-video-frame:fullscreen {
+            border-radius: 0;
+            border: 0;
+        }
+        .wc-fs-btn {
+            position: absolute;
+            bottom: 14px;
+            right: 14px;
+            z-index: 10;
+            background: rgba(15, 23, 42, 0.82);
+            color: #fff;
+            border: 1px solid rgba(148, 163, 184, 0.45);
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .wc-fs-btn:hover { background: rgba(2, 132, 199, 0.9); border-color: #38bdf8; }
         .wc-video-frame video,
         .wc-video-frame iframe {
             width: 100%;
@@ -480,6 +502,9 @@
                 <button type="button" class="wc-unmute-btn" id="wc-unmute-btn">
                     <i class="bi bi-volume-up-fill"></i> Activar sonido
                 </button>
+                <button type="button" class="wc-fs-btn" id="wc-fs-btn" title="Ver video en pantalla completa">
+                    <i class="bi bi-arrows-fullscreen"></i> Pantalla completa
+                </button>
 
                 <div class="wc-standby" id="wc-standby">
                     <div class="wc-standby-icon"><i class="bi bi-broadcast"></i></div>
@@ -677,6 +702,23 @@
             els.video.play().catch(() => {});
             els.unmuteBtn.classList.remove('show');
         });
+
+        const videoFrame = document.getElementById('wc-video-frame');
+        const fsBtn = document.getElementById('wc-fs-btn');
+        if (fsBtn && videoFrame) {
+            fsBtn.addEventListener('click', function () {
+                if (!document.fullscreenElement) {
+                    (videoFrame.requestFullscreen || videoFrame.webkitRequestFullscreen)?.call(videoFrame);
+                } else {
+                    document.exitFullscreen?.();
+                }
+            });
+            document.addEventListener('fullscreenchange', function () {
+                fsBtn.innerHTML = document.fullscreenElement
+                    ? '<i class="bi bi-fullscreen-exit"></i> Salir'
+                    : '<i class="bi bi-arrows-fullscreen"></i> Pantalla completa';
+            });
+        }
 
         function attachHls(url) {
             if (hlsInstance) {

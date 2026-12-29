@@ -91,8 +91,8 @@
         .st-stage-col {
             display: flex;
             flex-direction: column;
-            gap: 12px;
-            padding: 14px 16px 18px;
+            gap: 10px;
+            padding: 10px 14px 16px;
             overflow-y: auto;
             min-width: 0;
         }
@@ -110,12 +110,20 @@
             position: relative;
             width: 100%;
             aspect-ratio: 16 / 9;
-            max-height: calc(100vh - 300px);
             background: #020617;
             border-radius: 12px;
             overflow: hidden;
             border: 1px solid var(--border);
             box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+            flex-shrink: 0;
+        }
+        .st-canvas-wrap:fullscreen {
+            border-radius: 0;
+            border: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000;
         }
         .st-canvas-wrap canvas {
             width: 100%;
@@ -123,6 +131,24 @@
             display: block;
             object-fit: contain;
         }
+        .st-fs-btn {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            z-index: 8;
+            background: rgba(15, 23, 42, 0.82);
+            color: #fff;
+            border: 1px solid rgba(148, 163, 184, 0.45);
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .st-fs-btn:hover { background: rgba(2, 132, 199, 0.9); border-color: #38bdf8; }
         .st-live-overlay {
             position: absolute;
             top: 12px;
@@ -295,13 +321,16 @@
                 </div>
             @endif
 
-            <div class="st-canvas-wrap">
+            <div class="st-canvas-wrap" id="st-canvas-wrap">
                 <canvas id="studio-canvas" width="1280" height="720"></canvas>
                 <div class="st-live-overlay" id="st-live-overlay">
                     <span class="st-dot"></span>
                     <span>EN VIVO</span>
                     <span id="st-timer">00:00</span>
                 </div>
+                <button type="button" class="st-fs-btn" id="btn-fullscreen" title="Ver vista previa en pantalla completa">
+                    <i class="bi bi-arrows-fullscreen"></i> Pantalla completa
+                </button>
             </div>
 
             <div class="st-card">
@@ -330,6 +359,20 @@
                     <button type="button" class="st-btn" id="btn-pip-pos" title="Cambiar esquina de la cámara">
                         <i class="bi bi-arrows-move"></i> Mover Cámara
                     </button>
+                    <button type="button" class="st-btn" id="btn-pip-size" title="Cambiar tamaño del recuadro de cámara">
+                        <i class="bi bi-aspect-ratio"></i> Cámara: M
+                    </button>
+
+                    <span class="st-divider"></span>
+
+                    <button type="button" class="st-btn active" id="btn-screen-fit" title="Alternar entre Llenar 16:9 (sin bordes negros) y Ajustar completa">
+                        <i class="bi bi-arrows-angle-expand"></i> Llenar 16:9
+                    </button>
+                    <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); margin:0;">
+                        <i class="bi bi-zoom-in"></i>
+                        <input type="range" id="screen-zoom" min="100" max="160" step="5" value="100" style="width:90px; accent-color:var(--accent);">
+                        <span id="screen-zoom-label" style="min-width:36px; color:var(--text); font-weight:700;">100%</span>
+                    </label>
                 </div>
 
                 <div class="st-grid-form">
@@ -384,12 +427,20 @@
         const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
         const canvas = document.getElementById('studio-canvas');
+        const canvasWrap = document.getElementById('st-canvas-wrap');
         const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
 
         const btnScreen = document.getElementById('btn-share-screen');
         const btnCamera = document.getElementById('btn-camera');
         const btnMuteMic = document.getElementById('btn-mute-mic');
         const btnPipPos = document.getElementById('btn-pip-pos');
+        const btnPipSize = document.getElementById('btn-pip-size');
+        const btnScreenFit = document.getElementById('btn-screen-fit');
+        const btnFullscreen = document.getElementById('btn-fullscreen');
+        const zoomSlider = document.getElementById('screen-zoom');
+        const zoomLabel = document.getElementById('screen-zoom-label');
         const btnGoLive = document.getElementById('btn-go-live');
         const whipInput = document.getElementById('st-whip-url');
         const userInput = document.getElementById('st-user');
@@ -429,6 +480,14 @@
         let layoutMode = 'pip'; // 'pip' | 'screen' | 'cam'
         const pipCorners = ['br', 'bl', 'tr'];
         let pipCornerIdx = 0;
+        const pipSizes = [
+            { label: 'S', w: 220, h: 132 },
+            { label: 'M', w: 290, h: 174 },
+            { label: 'L', w: 380, h: 228 },
+        ];
+        let pipSizeIdx = 1;
+        let screenFitMode = 'cover'; // 'cover' fills 16:9 with zero black bars; 'contain' shows entire frame
+        let screenZoom = 1.0;
         let micMuted = false;
 
         // Audio mixer so mic + tab audio both go into the WebRTC stream cleanly
@@ -500,6 +559,40 @@
             pipCornerIdx = (pipCornerIdx + 1) % pipCorners.length;
         });
 
+        btnPipSize.addEventListener('click', function () {
+            pipSizeIdx = (pipSizeIdx + 1) % pipSizes.length;
+            this.innerHTML = `<i class="bi bi-aspect-ratio"></i> Cámara: ${pipSizes[pipSizeIdx].label}`;
+        });
+
+        btnScreenFit.addEventListener('click', function () {
+            screenFitMode = screenFitMode === 'cover' ? 'contain' : 'cover';
+            this.classList.toggle('active', screenFitMode === 'cover');
+            this.innerHTML = screenFitMode === 'cover'
+                ? '<i class="bi bi-arrows-angle-expand"></i> Llenar 16:9'
+                : '<i class="bi bi-arrows-angle-contract"></i> Ajustar completa';
+        });
+
+        zoomSlider.addEventListener('input', function () {
+            const pct = Number(this.value) || 100;
+            screenZoom = pct / 100;
+            zoomLabel.textContent = pct + '%';
+        });
+
+        btnFullscreen.addEventListener('click', function () {
+            if (!document.fullscreenElement) {
+                (canvasWrap.requestFullscreen || canvasWrap.webkitRequestFullscreen)?.call(canvasWrap);
+            } else {
+                document.exitFullscreen?.();
+            }
+        });
+
+        document.addEventListener('fullscreenchange', function () {
+            const isFs = !!document.fullscreenElement;
+            btnFullscreen.innerHTML = isFs
+                ? '<i class="bi bi-fullscreen-exit"></i> Salir pantalla completa'
+                : '<i class="bi bi-arrows-fullscreen"></i> Pantalla completa';
+        });
+
         btnMuteMic.addEventListener('click', function () {
             micMuted = !micMuted;
             if (micGainNode) micGainNode.gain.value = micMuted ? 0 : 1;
@@ -569,19 +662,34 @@
             }
         });
 
-        // Draw helper: contain (for screen/software) and cover (for webcam)
-        function drawContain(video, x, y, w, h) {
+        // Draw helper: supports contain/cover + zoom so shared App GEME fills 16:9 crisply
+        function drawVideoScaled(video, x, y, w, h, mode, zoom) {
             if (!video || video.readyState < 2 || !video.videoWidth) return false;
             const vr = video.videoWidth / video.videoHeight;
             const tr = w / h;
-            let dw = w, dh = h, dx = x, dy = y;
-            if (vr > tr) {
-                dh = w / vr;
-                dy = y + (h - dh) / 2;
+            let dw = w, dh = h;
+            if (mode === 'cover') {
+                if (vr > tr) {
+                    dh = h;
+                    dw = h * vr;
+                } else {
+                    dw = w;
+                    dh = w / vr;
+                }
             } else {
-                dw = h * vr;
-                dx = x + (w - dw) / 2;
+                if (vr > tr) {
+                    dw = w;
+                    dh = w / vr;
+                } else {
+                    dh = h;
+                    dw = h * vr;
+                }
             }
+            const z = zoom || 1;
+            dw *= z;
+            dh *= z;
+            const dx = x + (w - dw) / 2;
+            const dy = y + (h - dh) / 2;
             ctx.drawImage(video, dx, dy, dw, dh);
             return true;
         }
@@ -650,29 +758,30 @@
             }
 
             if (layoutMode === 'cam' && hasCam) {
-                drawContain(camVideo, 0, 0, W, H);
+                drawVideoScaled(camVideo, 0, 0, W, H, 'cover', 1);
                 return;
             }
 
             if (layoutMode === 'screen' && hasScreen) {
-                drawContain(screenVideo, 0, 0, W, H);
+                drawVideoScaled(screenVideo, 0, 0, W, H, screenFitMode, screenZoom);
                 return;
             }
 
             // Default: PiP (screen full + camera in corner), or whichever single source is active
             if (hasScreen) {
-                drawContain(screenVideo, 0, 0, W, H);
+                drawVideoScaled(screenVideo, 0, 0, W, H, screenFitMode, screenZoom);
                 if (hasCam) {
-                    const pw = 310, ph = 185, pad = 24;
+                    const sz = pipSizes[pipSizeIdx];
+                    const pw = sz.w, ph = sz.h, pad = 20;
                     const corner = pipCorners[pipCornerIdx];
                     let px = W - pw - pad;
                     let py = H - ph - pad;
                     if (corner === 'bl') { px = pad; py = H - ph - pad; }
                     if (corner === 'tr') { px = W - pw - pad; py = pad; }
-                    drawRoundedCover(camVideo, px, py, pw, ph, 16);
+                    drawRoundedCover(camVideo, px, py, pw, ph, 14);
                 }
             } else if (hasCam) {
-                drawContain(camVideo, 0, 0, W, H);
+                drawVideoScaled(camVideo, 0, 0, W, H, 'cover', 1);
             }
         }
 
