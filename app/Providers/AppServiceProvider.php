@@ -52,6 +52,12 @@ class AppServiceProvider extends ServiceProvider
             Limit::perHour(60)->by('pm-ip-hr:' . $request->ip()),
         ]);
 
+        // Chat público de Sala Webcast (/webcast): anti-spam por IP
+        RateLimiter::for('webcast-chat', fn (Request $request) => [
+            Limit::perMinute(12)->by('wc-ip:' . $request->ip()),
+            Limit::perHour(120)->by('wc-ip-hr:' . $request->ip()),
+        ]);
+
         if (config('app.env') === 'production') {
             URL::forceScheme('https');
         }

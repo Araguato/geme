@@ -330,6 +330,7 @@
                             <ul class="mt-2 mb-0">
                                 <li><strong>Desde PC (OBS Studio — ideal para Esports o charla con diapositivas):</strong> Servidor <code>rtmp://live.quorixtech.eu:1935/live</code>, clave <code>evento?user=TU_USUARIO&amp;pass=TU_CLAVE</code> → pega aquí <code>https://live.quorixtech.eu/hls/live/evento/index.m3u8</code>.</li>
                                 <li><strong>Desde el navegador de tu celular o laptop (sin instalar OBS):</strong> abre <code>https://live.quorixtech.eu/webrtc/live/publish</code>, inicia sesión y publica tu cámara → pega aquí <code>https://live.quorixtech.eu/hls/live/index.m3u8</code> (o <code>https://live.quorixtech.eu/webrtc/live/</code> para latencia &lt; 1 s).</li>
+                                <li><strong>¿Quieres permitir comentarios/chat en vivo?</strong> Abre la <a href="{{ route('settings.webcast.edit') }}" class="fw-semibold">Sala Webcast (/settings/webcast)</a> para compartir un enlace abierto sin clave con video + chat en tiempo real.</li>
                             </ul>
                         </details>
                     </div>

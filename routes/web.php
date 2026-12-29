@@ -52,6 +52,7 @@ use App\Http\Controllers\SupplierInvoiceOcrController;
 use App\Http\Controllers\SupplierInvoiceProductController;
 use App\Http\Controllers\InventoryBookController;
 use App\Http\Controllers\TvDisplayController;
+use App\Http\Controllers\WebcastController;
 use Illuminate\Support\Facades\Route;
 
 // Grupos de roles (misma matriz que el menú en resources/views/layout.blade.php)
@@ -76,6 +77,12 @@ Route::get('catalogo/{product}', [CatalogController::class, 'show'])->name('cata
 // Pantalla Smart TV dinámica (desactivada por defecto; activable por tienda en /settings/tv)
 Route::get('tv', [TvDisplayController::class, 'show'])->name('tv.show');
 Route::get('tv/data', [TvDisplayController::class, 'data'])->name('tv.data');
+
+// Sala interactiva de Webcast (video en vivo + chat sin registro; desactivada por defecto)
+Route::get('webcast', [WebcastController::class, 'show'])->name('webcast.show');
+Route::get('webcast/state', [WebcastController::class, 'state'])->name('webcast.state');
+Route::post('webcast/messages', [WebcastController::class, 'storeMessage'])
+    ->middleware('throttle:webcast-chat')->name('webcast.messages.store');
 
 // Páginas legales
 Route::get('terminos', function () {
@@ -350,6 +357,13 @@ Route::middleware(['auth', $adminOnly])->group(function () {
     // Pantalla Smart TV (vitrina dinámica opcional por tienda)
     Route::get('settings/tv', [TvDisplayController::class, 'edit'])->name('settings.tv.edit');
     Route::post('settings/tv', [TvDisplayController::class, 'update'])->name('settings.tv.update');
+
+    // Sala Webcast interactiva (video en vivo + chat público sin clave)
+    Route::get('settings/webcast', [WebcastController::class, 'edit'])->name('settings.webcast.edit');
+    Route::post('settings/webcast', [WebcastController::class, 'update'])->name('settings.webcast.update');
+    Route::post('settings/webcast/messages/{message}/pin', [WebcastController::class, 'pinMessage'])->name('settings.webcast.messages.pin');
+    Route::post('settings/webcast/messages/{message}/hide', [WebcastController::class, 'hideMessage'])->name('settings.webcast.messages.hide');
+    Route::post('settings/webcast/messages/clear', [WebcastController::class, 'clearMessages'])->name('settings.webcast.messages.clear');
 
     // Configuración de finanzas (activar/desactivar módulo de costos)
     Route::get('settings/finances', [SettingController::class, 'editFinances'])->name('settings.finances.edit');

@@ -638,6 +638,9 @@
                                         <a class="dropdown-item" href="{{ route('settings.tv.edit') }}"><i class="bi bi-tv"></i> Pantalla Smart TV</a>
                                     </li>
                                     <li>
+                                        <a class="dropdown-item" href="{{ route('settings.webcast.edit') }}"><i class="bi bi-broadcast"></i> Sala Webcast (En Vivo + Chat)</a>
+                                    </li>
+                                    <li>
                                         <a class="dropdown-item" href="{{ route('public.order.index') }}" target="_blank" rel="noopener"><i class="bi bi-bag-check"></i> Ver pedidos en línea</a>
                                     </li>
                                     <li>
