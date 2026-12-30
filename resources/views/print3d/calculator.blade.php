@@ -41,7 +41,7 @@
             <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <div>
                     <strong class="small"><i class="bi bi-file-earmark-code"></i> Atajo opcional (.gcode / .3mf)</strong>
-                    <div class="small text-muted">Sube el archivo exportado de Bambu Studio, OrcaSlicer, PrusaSlicer o Cura para llenar tiempo y gramos automáticamente.</div>
+                    <div class="small text-muted">Sube el archivo exportado de Creality Print, Creality Slicer, Bambu Studio, OrcaSlicer, PrusaSlicer o Cura para llenar tiempo y gramos automáticamente.</div>
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <input type="file" id="slicerFileInput" class="form-control form-control-sm" accept=".gcode,.gco,.g,.3mf" style="max-width: 260px;">

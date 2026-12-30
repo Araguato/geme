@@ -124,9 +124,12 @@
     <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
         <strong>Perfiles de Impresoras 3D (amortización y desgaste por hora)</strong>
         <div class="d-flex gap-2 flex-wrap">
-            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillPreset('Bambu Lab A1', 'fdm', 480, 24, 6, 130, 6, 10)">+ Preset Bambu A1</button>
-            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillPreset('Creality Ender 3 V3', 'fdm', 260, 24, 6, 120, 5, 12)">+ Preset Ender 3</button>
-            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillPreset('Elegoo Saturn (Resina)', 'resin', 420, 24, 4, 80, 10, 15)">+ Preset Resina</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillPreset('Creality K1 / K1C', 'fdm', 520, 24, 6, 180, 6, 10)">+ Creality K1/K1C</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillPreset('Creality K1 Max', 'fdm', 780, 24, 6, 240, 8, 10)">+ Creality K1 Max</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillPreset('Creality K2 Plus (CFS)', 'fdm', 1400, 24, 6, 250, 10, 10)">+ Creality K2 Plus</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillPreset('Creality Ender 3 V3 / KE', 'fdm', 280, 24, 6, 130, 5, 12)">+ Creality Ender 3 V3</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillPreset('Creality Halot Mage (Resina)', 'resin', 360, 24, 4, 80, 10, 15)">+ Creality Halot (Resina)</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillPreset('Bambu Lab A1', 'fdm', 480, 24, 6, 130, 6, 10)">+ Bambu A1</button>
         </div>
     </div>
     <div class="card-body">
