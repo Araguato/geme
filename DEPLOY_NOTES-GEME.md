@@ -20,6 +20,24 @@ Dieses Dokument hält fest, welche Änderungen (insbesondere an der Datenbank) z
 
 ---
 
+## 2026-12-30 – Selector visual de categorías en TPV (`/pos`)
+
+- **Branch/Tag:** `master`
+- **Feature/Beschreibung:**
+  - `PosController::index()` precarga `category` y `parent.category`, filtra categorías inactivas (`categories.is_active = true`) y agrupa las categorías con productos activos en venta y su contador (`$categories`, `$categoryCounts`).
+  - `resources/views/pos/index.blade.php` agrega barra/cuadrícula fija de categorías en venta sobre la lista de productos (botón **Todas**, miniaturas de categoría cuando tienen `image_path`, conteo por categoría, botón **Ver todas / Compactar** cuando hay más de 8 categorías, indicador de filtro activo y búsqueda combinada por nombre, categoría, SKU y código de barras).
+  - Se corrige el salto de línea del precio (`$ X.XX`) en el listado de productos del TPV y se actualiza el Tour interactivo.
+- **Neue Migrationen:**
+  - Keine (sin migraciones de base de datos)
+- **Betroffene Tabellen:**
+  - Keine
+- **Lokale Schritte:**
+  - `php artisan test tests/Feature/PosCategoryFilterTest.php tests/Feature/PosMixedPaymentTest.php tests/Feature/RoleAccessAndPosStockTest.php tests/Feature/StockUnificationAndPosPriceTest.php`
+- **Server/CapRover Schritte:**
+  - Deploy + Force Build desde `master` (no requiere migraciones; `view:clear`/`route:clear` corren automáticamente al iniciar el contenedor).
+
+---
+
 ## 2026-12-30 – Módulo opcional Impresión 3D (Calculadora de costos, impresoras, recetas y merma)
 
 - **Branch/Tag:** `master`

@@ -180,12 +180,131 @@
 @endif
 
 @if($activeShift)
+<style>
+    .pos-cat-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        max-height: 132px;
+        overflow-y: auto;
+        padding: 0.15rem 0.1rem;
+    }
+    .pos-cat-grid.is-expanded {
+        max-height: 360px;
+    }
+    .pos-cat-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.32rem 0.65rem;
+        border-radius: 0.6rem;
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        background: rgba(148, 163, 184, 0.12);
+        color: inherit;
+        font-size: 0.84rem;
+        line-height: 1.2;
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        text-align: left;
+    }
+    .pos-cat-btn:hover {
+        background: rgba(148, 163, 184, 0.24);
+        border-color: rgba(148, 163, 184, 0.65);
+    }
+    .pos-cat-btn.active {
+        background: #0d6efd;
+        border-color: #0d6efd;
+        color: #ffffff;
+        font-weight: 600;
+    }
+    .pos-cat-thumb {
+        width: 22px;
+        height: 22px;
+        border-radius: 0.35rem;
+        object-fit: cover;
+        flex-shrink: 0;
+    }
+    .pos-cat-count {
+        font-size: 0.72rem;
+        padding: 0.1rem 0.4rem;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.25);
+        color: inherit;
+        font-weight: 600;
+    }
+    .pos-cat-btn.active .pos-cat-count {
+        background: rgba(255, 255, 255, 0.25);
+        color: #ffffff;
+    }
+    .pos-product-list-scroll {
+        max-height: 55vh;
+        overflow-y: auto;
+    }
+</style>
 <div class="row">
     <div class="col-md-5">
         <div class="card" id="posProductsCard">
-            <div class="card-header">Productos</div>
-            <div class="card-body" style="max-height: 60vh; overflow-y: auto;">
-                <input type="text" id="product-search" class="form-control mb-3" placeholder="Buscar producto...">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Productos</span>
+                <span class="badge text-bg-secondary" id="pos-products-count">{{ $products->count() }}</span>
+            </div>
+            <div class="card-body pb-2">
+                <div class="input-group input-group-sm mb-2">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input type="search" id="product-search" class="form-control" placeholder="Buscar producto, SKU o código de barras...">
+                </div>
+
+                @if($categories->isNotEmpty())
+                    <div id="pos-categories" class="mb-2">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <small class="text-body-secondary fw-semibold">
+                                <i class="bi bi-grid-fill me-1"></i>Categorías ({{ $categories->count() }})
+                            </small>
+                            @if($categories->count() > 8)
+                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" id="pos-categories-toggle" aria-expanded="false">
+                                    Ver todas
+                                </button>
+                            @endif
+                        </div>
+                        <div class="pos-cat-grid" id="pos-category-pills" role="tablist" aria-label="Categorías de productos">
+                            <button type="button" class="pos-cat-btn active" data-category-id="" data-category-name="Todas" role="tab" aria-selected="true">
+                                <i class="bi bi-collection"></i>
+                                <span>Todas</span>
+                                <span class="pos-cat-count">{{ $products->count() }}</span>
+                            </button>
+                            @foreach($categories as $category)
+                                <button type="button" class="pos-cat-btn"
+                                        data-category-id="{{ $category->id }}"
+                                        data-category-name="{{ $category->name }}"
+                                        role="tab"
+                                        aria-selected="false">
+                                    @if($category->image_path)
+                                        <img src="{{ asset('storage/' . $category->image_path) }}" alt="" class="pos-cat-thumb">
+                                    @endif
+                                    <span>{{ $category->name }}</span>
+                                    <span class="pos-cat-count">{{ $categoryCounts[$category->id] ?? 0 }}</span>
+                                </button>
+                            @endforeach
+                            @if($uncategorizedCount > 0)
+                                <button type="button" class="pos-cat-btn"
+                                        data-category-id="none"
+                                        data-category-name="Sin categoría"
+                                        role="tab"
+                                        aria-selected="false">
+                                    <span>Sin categoría</span>
+                                    <span class="pos-cat-count">{{ $uncategorizedCount }}</span>
+                                </button>
+                            @endif
+                        </div>
+                    </div>
+
+                    <div id="pos-active-category-bar" class="d-none d-flex justify-content-between align-items-center small px-2 py-1 mb-2 rounded border">
+                        <span><i class="bi bi-funnel-fill text-primary me-1"></i><strong id="pos-active-category-name"></strong></span>
+                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" id="pos-clear-category">Ver todas</button>
+                    </div>
+                @endif
+
+                <div class="pos-product-list-scroll">
                 <div class="list-group" id="product-list">
                     @foreach($products as $product)
                         @php
@@ -199,6 +318,13 @@
                                     $displayName = $product->name . ' (' . implode(', ', $variantLabels) . ')';
                                 }
                             }
+                            $effectiveCategory = $product->category ?? $product->parent?->category;
+                            $searchHaystack = mb_strtolower(trim(implode(' ', array_filter([
+                                $displayName,
+                                $effectiveCategory?->name,
+                                $product->sku,
+                                $product->barcodes->pluck('barcode')->implode(' '),
+                            ]))));
                         @endphp
                         @php
                             $stockLocations = $product->stockItems
@@ -212,7 +338,9 @@
                                 'quantity' => (float) $si->quantity,
                             ])->toJson();
                         @endphp
-                        <div class="list-group-item product-item-wrapper p-2">
+                        <div class="list-group-item product-item-wrapper p-2"
+                             data-category-id="{{ $effectiveCategory?->id ?? 'none' }}"
+                             data-search="{{ $searchHaystack }}">
                             <div class="d-flex align-items-center gap-3">
                                 <button type="button" class="btn btn-link p-0 product-info-btn flex-shrink-0"
                                         data-id="{{ $product->id }}"
@@ -240,11 +368,11 @@
                                         data-tax-rate="{{ (float) ($product->tax_rate ?? 0) }}"
                                         data-requires-serial="{{ $product->requires_serial ? '1' : '0' }}"
                                         data-stock-locations='{{ $stockData }}'>
-                                    <div class="d-flex justify-content-between">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
                                         <span class="fw-medium">{{ $displayName }}</span>
-                                        <span>$ {{ number_format($product->price, 2) }}</span>
+                                        <span class="text-nowrap fw-semibold">$ {{ number_format($product->price, 2) }}</span>
                                     </div>
-                                    <small class="text-body-secondary">{{ $product->category?->name }}</small>
+                                    <small class="text-body-secondary">{{ $effectiveCategory?->name }}</small>
                                     @if($stockLocations->isNotEmpty())
                                         <div class="small text-info mt-1">
                                             <i class="bi bi-geo-alt"></i>
@@ -259,6 +387,13 @@
                             </div>
                         </div>
                     @endforeach
+                </div>
+                <div id="pos-no-products" class="d-none text-center text-body-secondary py-4 small">
+                    <div id="pos-no-products-text">No se encontraron productos.</div>
+                    <button type="button" class="btn btn-sm btn-outline-primary mt-2 d-none" id="pos-search-all-categories">
+                        Buscar en todas las categorías
+                    </button>
+                </div>
                 </div>
             </div>
         </div>
@@ -402,6 +537,7 @@
     window.GEME_TOUR_STEPS = [
         { element: '#posProductsCard', intro: 'Busca y selecciona productos para agregarlos a la venta.' },
         { element: '#product-search', intro: 'Escribe aquí para filtrar productos rápidamente.' },
+        ...(document.querySelector('#pos-categories') ? [{ element: '#pos-categories', intro: 'Toca una categoría para ver solo los productos de esa sección.' }] : []),
         { element: '#posCustomer', intro: 'Opcionalmente selecciona un cliente registrado con RIF para el libro de ventas SENIAT.' },
         { element: '#posCartCard', intro: 'Revisa el carrito, ajusta cantidades o precios antes de finalizar.' },
         { element: '#posPayment', intro: 'Elige el método de pago; el monto a cobrar se calcula con el total de la venta.' }
@@ -592,13 +728,90 @@
         updateTotals();
     });
 
-    document.getElementById('product-search').addEventListener('input', function() {
-        const term = this.value.toLowerCase();
-        document.querySelectorAll('.product-item-wrapper').forEach(item => {
-            const text = item.textContent.toLowerCase();
-            item.style.display = text.includes(term) ? '' : 'none';
+    const productSearchInput = document.getElementById('product-search');
+    const productItems = Array.from(document.querySelectorAll('.product-item-wrapper'));
+    const categoryButtons = Array.from(document.querySelectorAll('#pos-category-pills .pos-cat-btn'));
+    const productsCountBadge = document.getElementById('pos-products-count');
+    const activeCategoryBar = document.getElementById('pos-active-category-bar');
+    const activeCategoryNameEl = document.getElementById('pos-active-category-name');
+    const clearCategoryBtn = document.getElementById('pos-clear-category');
+    const noProductsEl = document.getElementById('pos-no-products');
+    const noProductsTextEl = document.getElementById('pos-no-products-text');
+    const searchAllCategoriesBtn = document.getElementById('pos-search-all-categories');
+    const categoriesGrid = document.getElementById('pos-category-pills');
+    const categoriesToggleBtn = document.getElementById('pos-categories-toggle');
+    const totalProductsCount = productItems.length;
+    let selectedCategoryId = '';
+    let selectedCategoryName = 'Todas';
+
+    function filterProducts() {
+        const term = (productSearchInput.value || '').trim().toLowerCase();
+        const words = term ? term.split(/\s+/).filter(Boolean) : [];
+        let visibleCount = 0;
+
+        productItems.forEach(item => {
+            const catId = item.dataset.categoryId || 'none';
+            const matchesCategory = !selectedCategoryId || catId === selectedCategoryId;
+            const haystack = item.dataset.search || item.textContent.toLowerCase();
+            const matchesSearch = words.length === 0 || words.every(w => haystack.includes(w));
+            const show = matchesCategory && matchesSearch;
+            item.style.display = show ? '' : 'none';
+            if (show) visibleCount++;
+        });
+
+        if (productsCountBadge) {
+            productsCountBadge.textContent = (selectedCategoryId || term)
+                ? `${visibleCount} / ${totalProductsCount}`
+                : String(totalProductsCount);
+        }
+
+        if (activeCategoryBar && activeCategoryNameEl) {
+            activeCategoryBar.classList.toggle('d-none', !selectedCategoryId);
+            activeCategoryNameEl.textContent = selectedCategoryName;
+        }
+
+        if (noProductsEl) {
+            noProductsEl.classList.toggle('d-none', visibleCount > 0);
+            if (visibleCount === 0) {
+                if (selectedCategoryId && term) {
+                    noProductsTextEl.textContent = `No hay productos en "${selectedCategoryName}" que coincidan con "${productSearchInput.value.trim()}".`;
+                    searchAllCategoriesBtn?.classList.remove('d-none');
+                } else {
+                    noProductsTextEl.textContent = 'No se encontraron productos.';
+                    searchAllCategoriesBtn?.classList.add('d-none');
+                }
+            }
+        }
+    }
+
+    function selectCategory(catId, catName) {
+        selectedCategoryId = catId || '';
+        selectedCategoryName = catName || 'Todas';
+        categoryButtons.forEach(btn => {
+            const isActive = (btn.dataset.categoryId || '') === selectedCategoryId;
+            btn.classList.toggle('active', isActive);
+            btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        });
+        filterProducts();
+    }
+
+    categoryButtons.forEach(btn => {
+        btn.addEventListener('click', function() {
+            selectCategory(this.dataset.categoryId || '', this.dataset.categoryName || 'Todas');
         });
     });
+
+    clearCategoryBtn?.addEventListener('click', () => selectCategory('', 'Todas'));
+    searchAllCategoriesBtn?.addEventListener('click', () => selectCategory('', 'Todas'));
+
+    categoriesToggleBtn?.addEventListener('click', function() {
+        if (!categoriesGrid) return;
+        const expanded = categoriesGrid.classList.toggle('is-expanded');
+        this.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        this.textContent = expanded ? 'Compactar' : 'Ver todas';
+    });
+
+    productSearchInput.addEventListener('input', filterProducts);
 
     document.getElementById('pos-form').addEventListener('submit', function(e) {
         if (cart.length === 0) {
@@ -770,13 +983,7 @@
         if (typeof introJs === 'undefined') return;
         introJs()
             .setOptions({
-                steps: [
-                    { element: '#posProductsCard', intro: 'Busca y selecciona productos para agregarlos a la venta.' },
-                    { element: '#product-search', intro: 'Escribe aquí para filtrar productos rápidamente.' },
-                    { element: '#posCustomer', intro: 'Opcionalmente selecciona un cliente registrado con RIF para el libro de ventas SENIAT.' },
-                    { element: '#posCartCard', intro: 'Revisa el carrito, ajusta cantidades o precios antes de finalizar.' },
-                    { element: '#posPayment', intro: 'Elige el método de pago; el monto a cobrar se calcula con el total de la venta.' },
-                ],
+                steps: window.GEME_TOUR_STEPS,
                 nextLabel: 'Siguiente',
                 prevLabel: 'Anterior',
                 skipLabel: 'Saltar',

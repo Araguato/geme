@@ -29,13 +29,30 @@ class PosController extends Controller
         $activeShift = CashShift::activeFor(Auth::user());
         $products = Product::where('is_active', true)
             ->where('is_raw_material', false)
-            ->with(['images', 'mainImage', 'parent', 'barcodes', 'stockItems.warehouse', 'stockItems.location'])
+            ->where(function ($q) {
+                $q->whereNull('category_id')
+                  ->orWhereHas('category', fn ($cq) => $cq->where('is_active', true));
+            })
+            ->with(['category', 'images', 'mainImage', 'parent.category', 'barcodes', 'stockItems.warehouse', 'stockItems.location'])
             ->where(function ($q) {
                 $q->whereNull('parent_product_id')->whereDoesntHave('variants')
                   ->orWhereNotNull('parent_product_id');
             })
             ->orderBy('name')
             ->get();
+
+        $categoryCounts = $products
+            ->groupBy(fn ($p) => ($p->category ?? $p->parent?->category)?->id ?? 'none')
+            ->map->count();
+
+        $categories = $products
+            ->map(fn ($p) => $p->category ?? $p->parent?->category)
+            ->filter()
+            ->unique('id')
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
+
+        $uncategorizedCount = (int) ($categoryCounts['none'] ?? 0);
 
         $customers = Party::where('is_active', true)
             ->whereNotNull('document_number')
@@ -74,7 +91,8 @@ class PosController extends Controller
         $canChangePrice = $this->canChangePrice();
 
         return view('pos.index', compact(
-            'activeShift', 'products', 'customers', 'salesLocations',
+            'activeShift', 'products', 'categories', 'categoryCounts', 'uncategorizedCount',
+            'customers', 'salesLocations',
             'paymentSummary', 'casheaInitial', 'casheaFinanced', 'totalReceived', 'cashBsTotal',
             'shopWarehouseId', 'canChangePrice'
         ));
