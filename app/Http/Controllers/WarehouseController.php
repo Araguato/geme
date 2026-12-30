@@ -10,7 +10,10 @@ class WarehouseController extends Controller
 {
     public function index()
     {
-        $warehouses = Warehouse::orderBy('sort_order')->orderBy('name')->get();
+        $warehouses = Warehouse::with([
+            'locations' => fn ($query) => $query->orderBy('sort_order')->orderBy('name'),
+        ])->orderBy('sort_order')->orderBy('name')->get();
+
         return view('warehouses.index', compact('warehouses'));
     }
 

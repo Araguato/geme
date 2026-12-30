@@ -20,6 +20,27 @@ Dieses Dokument hält fest, welche Änderungen (insbesondere an der Datenbank) z
 
 ---
 
+## 2026-12-30 – Simplificación de Almacén principal por defecto, limpieza de ubicaciones demo y listado en Sitios / Depósitos
+
+- **Branch/Tag:** `master`
+- **Feature/Beschreibung:**
+  - `DatabaseSeeder` crea solo `Almacén principal` (`MAIN`), su ubicación `General` (`GEN`) y una ubicación de venta inicial `Principal` enlazada a `MAIN` (si aún no existen ubicaciones de venta). `LocationSeeder` (`Cajón C-5`, `Pasillo A - Estante 3 - Vitrina 12`, `Vitrina principal`, `Pasillo B - Estante 2`, `Pasillo A - Estante 1`) ahora corre únicamente con `GEME_SEED_DEMO_DATA=true`.
+  - En instalaciones de un solo depósito activo, el TPV (`PosController` y `PreorderService`) usa automáticamente ese depósito por defecto sin mostrar el aviso amarillo de "Este negocio no tiene depósito asignado". En modo multi-depósito el aviso se mantiene con enlace directo a **Ubicaciones de venta**.
+  - Los formularios de nueva ubicación de venta (`/admin/sales-locations/create`) y nueva ubicación (`/locations/create`) preseleccionan `Almacén principal` (`MAIN`), y guardar un producto con almacén sin sub-ubicación ya no borra `warehouse_id`.
+  - `/warehouses` (**Sitios / Depósitos**) ahora muestra las ubicaciones internas de cada depósito directamente en la tabla con botones de crear, editar y eliminar.
+- **Neue Migrationen:**
+  - `2026_12_30_000000_clean_demo_locations_and_assign_default_warehouse` (borra las 5 ubicaciones demo solo si no están referenciadas por productos, stock o ventas, y asigna el depósito único activo a las `sales_locations` sin depósito).
+- **Betroffene Tabellen:**
+  - `locations` (limpieza segura de registros demo sin uso)
+  - `sales_locations` (asignación de `warehouse_id` cuando existe un único depósito activo)
+- **Lokale Schritte:**
+  - `php artisan migrate`
+  - `php vendor/phpunit/phpunit/phpunit tests/Feature/WarehouseDefaultsAndCleanupTest.php tests/Feature/WarehouseStockFlowTest.php tests/Feature/ProductLocationAndMobileNavTest.php`
+- **Server/CapRover Schritte:**
+  - Deploy + Force Build desde `master` (la migración y el seeder corren automáticamente al arrancar el contenedor; usar `GEME_SEED_DEMO_DATA=false` en tiendas de producción).
+
+---
+
 ## 2026-12-25 – Módulo opcional Pantalla Smart TV (`/tv` y `/settings/tv`)
 
 - **Branch/Tag:** `master`

@@ -10,6 +10,7 @@ use App\Models\Unit;
 use App\Models\UnitConversion;
 use App\Models\Warehouse;
 use App\Models\Location;
+use App\Models\SalesLocation;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -41,17 +42,23 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        // Almacén y ubicación por defecto para que el sistema sea usable
+        // Almacén, ubicación y punto de venta por defecto para que el sistema sea usable
         $defaultWarehouse = Warehouse::firstOrCreate(
             ['code' => 'MAIN'],
             ['name' => 'Almacén principal', 'is_active' => true]
         );
-        Location::firstOrCreate(
+        $defaultLocation = Location::firstOrCreate(
             ['warehouse_id' => $defaultWarehouse->id, 'code' => 'GEN'],
             ['name' => 'General', 'is_active' => true]
         );
-
-        $this->call(LocationSeeder::class);
+        if (SalesLocation::count() === 0) {
+            SalesLocation::create([
+                'name' => 'Principal',
+                'code' => 'MAIN',
+                'warehouse_id' => $defaultWarehouse->id,
+                'is_active' => true,
+            ]);
+        }
 
         // firstOrCreate: el seeder corre en cada arranque del contenedor y no debe
         // sobrescribir la contraseña que el admin haya cambiado.
@@ -124,6 +131,9 @@ class DatabaseSeeder extends Seeder
             : filter_var($rawDemoFlag, FILTER_VALIDATE_BOOL);
 
         if ($seedDemo) {
+            // Ubicaciones de ejemplo solo cuando se siembran datos demo
+            $this->call(LocationSeeder::class);
+
             // Demo categories para una bodega / pulpería típica en Venezuela
             $demoCategories = [
                 'Abarrotes' => 'Secos: arroz, pasta, harina, azúcar, granos',
@@ -258,6 +268,8 @@ class DatabaseSeeder extends Seeder
                     [
                         'description' => null,
                         'price' => $product['price'],
+                        'warehouse_id' => $defaultWarehouse->id,
+                        'location_id' => $defaultLocation->id,
                         'is_active' => true,
                     ]
                 );

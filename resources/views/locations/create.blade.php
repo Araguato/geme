@@ -25,7 +25,7 @@
         <select name="warehouse_id" class="form-select" required>
             <option value="">Seleccione...</option>
             @foreach($warehouses as $warehouse)
-                <option value="{{ $warehouse->id }}" {{ old('warehouse_id') == $warehouse->id ? 'selected' : '' }}>{{ $warehouse->name }}</option>
+                <option value="{{ $warehouse->id }}" @selected(old('warehouse_id', $defaultWarehouseId ?? null) == $warehouse->id)>{{ $warehouse->name }}</option>
             @endforeach
         </select>
     </div>

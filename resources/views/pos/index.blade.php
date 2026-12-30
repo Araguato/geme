@@ -36,7 +36,12 @@
 @if($activeShift && !$shopWarehouseId)
     <div class="alert alert-warning">
         Este negocio no tiene depósito asignado: el TPV vende de todos los depósitos.
-        Asígnale el suyo en <strong>Ubicaciones de venta</strong>.
+        Asígnale el suyo en
+        @if(auth()->user()?->hasRole('admin'))
+            <a href="{{ route('sales-locations.index') }}" class="alert-link">Ubicaciones de venta</a>.
+        @else
+            <strong>Ubicaciones de venta</strong>.
+        @endif
     </div>
 @endif
 
@@ -56,8 +61,11 @@
                 <label class="form-label">Ubicación de venta</label>
                 <select name="sales_location_id" class="form-select" required @if($salesLocations->isEmpty()) disabled @endif>
                     <option value="">Seleccione...</option>
+                    @php
+                        $selectedSalesLocationId = old('sales_location_id', $salesLocations->count() === 1 ? $salesLocations->first()->id : null);
+                    @endphp
                     @foreach($salesLocations as $location)
-                        <option value="{{ $location->id }}">{{ $location->name }}</option>
+                        <option value="{{ $location->id }}" @selected($selectedSalesLocationId == $location->id)>{{ $location->name }}</option>
                     @endforeach
                 </select>
             </div>

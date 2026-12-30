@@ -10,6 +10,7 @@ use App\Models\Party;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\SalesLocation;
+use App\Models\Warehouse;
 use App\Services\ExchangeRateService;
 use App\Services\WarrantyService;
 use App\Services\Fiscal\FiscalEmissionService;
@@ -65,8 +66,11 @@ class PosController extends Controller
             }
         }
 
-        // Depósito del negocio donde está abierta la caja: el TPV solo vende ese stock
-        $shopWarehouseId = $activeShift?->salesLocation?->warehouse_id;
+        // Depósito del negocio donde está abierta la caja; si solo existe un depósito activo
+        // en la instalación, se usa por defecto sin exigir configuración adicional.
+        $shopWarehouseId = $activeShift
+            ? ($activeShift->salesLocation?->warehouse_id ?? Warehouse::soleActiveId())
+            : null;
         $canChangePrice = $this->canChangePrice();
 
         return view('pos.index', compact(
@@ -138,7 +142,7 @@ class PosController extends Controller
         }
 
         $canChangePrice = $this->canChangePrice();
-        $shopWarehouseId = $activeShift->salesLocation?->warehouse_id;
+        $shopWarehouseId = $activeShift->salesLocation?->warehouse_id ?? Warehouse::soleActiveId();
 
         $order = DB::transaction(function () use ($data, $activeShift, $isCashea, $isDeliveryNote, $canChangePrice, $shopWarehouseId, $paymentsList, $isLegacyPayment) {
             $order = Order::create([

@@ -15,10 +15,12 @@ class LocationController extends Controller
         return view('locations.index', compact('locations'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
-        $warehouses = Warehouse::where('is_active', true)->orderBy('name')->get();
-        return view('locations.create', compact('warehouses'));
+        $warehouses = Warehouse::where('is_active', true)->orderBy('sort_order')->orderBy('name')->get();
+        $defaultWarehouseId = $request->integer('warehouse_id') ?: Warehouse::defaultId();
+
+        return view('locations.create', compact('warehouses', 'defaultWarehouseId'));
     }
 
     public function store(Request $request)
@@ -75,13 +77,17 @@ class LocationController extends Controller
         return redirect()->route('locations.index')->with('success', 'Ubicación actualizada.');
     }
 
-    public function destroy(Location $location)
+    public function destroy(Request $request, Location $location)
     {
+        $redirect = $request->input('redirect_to') === 'warehouses'
+            ? redirect()->route('warehouses.index')
+            : redirect()->route('locations.index');
+
         if ($location->products()->exists() || $location->stockItems()->exists()) {
-            return redirect()->route('locations.index')->with('error', 'No se puede eliminar: tiene productos o stock asociados.');
+            return $redirect->with('error', 'No se puede eliminar: tiene productos o stock asociados.');
         }
 
         $location->delete();
-        return redirect()->route('locations.index')->with('success', 'Ubicación eliminada.');
+        return $redirect->with('success', 'Ubicación eliminada.');
     }
 }

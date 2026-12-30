@@ -33,4 +33,31 @@ class Warehouse extends Model
     {
         return $this->hasMany(Product::class);
     }
+
+    /**
+     * ID del depósito principal (código MAIN si existe, o el primer depósito activo).
+     */
+    public static function defaultId(): ?int
+    {
+        $mainId = static::where('code', 'MAIN')->where('is_active', true)->value('id')
+            ?? static::where('code', 'MAIN')->value('id');
+
+        if ($mainId) {
+            return (int) $mainId;
+        }
+
+        $firstId = static::where('is_active', true)->orderBy('sort_order')->orderBy('id')->value('id');
+
+        return $firstId ? (int) $firstId : null;
+    }
+
+    /**
+     * Si la instalación tiene un único depósito activo, devuelve su ID; si hay varios (o ninguno), null.
+     */
+    public static function soleActiveId(): ?int
+    {
+        $ids = static::where('is_active', true)->limit(2)->pluck('id');
+
+        return $ids->count() === 1 ? (int) $ids->first() : null;
+    }
 }

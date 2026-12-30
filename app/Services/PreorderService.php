@@ -10,6 +10,7 @@ use App\Models\OrderItem;
 use App\Models\Party;
 use App\Models\Payment;
 use App\Models\Product;
+use App\Models\Warehouse;
 use App\Models\StockItem;
 use App\Models\User;
 use App\Services\Fiscal\FiscalEmissionService;
@@ -480,7 +481,7 @@ class PreorderService
                 self::createPayment($order, $user, $shift, $payment, $balance, $balance);
             }
 
-            $shopWarehouseId = $shift->salesLocation?->warehouse_id;
+            $shopWarehouseId = $shift->salesLocation?->warehouse_id ?? Warehouse::soleActiveId();
 
             foreach ($order->items()->with('product')->get() as $item) {
                 if (!$item->product) {

@@ -120,7 +120,7 @@ class ProductController extends Controller
         $defaultLocation = $defaultWarehouse
             ? Location::where('warehouse_id', $defaultWarehouse->id)->where('is_active', true)->orderBy('sort_order')->orderBy('id')->first()
             : null;
-        $defaultWarehouseId = $defaultLocation?->warehouse_id;
+        $defaultWarehouseId = $defaultLocation?->warehouse_id ?? $defaultWarehouse?->id;
         $defaultLocationId = $defaultLocation?->id;
 
         return view('products.create', compact('categories', 'units', 'warehouses', 'locations', 'defaultWarehouseId', 'defaultLocationId'));
@@ -681,7 +681,7 @@ class ProductController extends Controller
                 $data['section'] = $location->section;
             }
         } else {
-            $data['warehouse_id'] = null;
+            $data['warehouse_id'] = !empty($data['warehouse_id']) ? $data['warehouse_id'] : null;
             $data['aisle'] = null;
             $data['shelf'] = null;
             $data['rack'] = null;

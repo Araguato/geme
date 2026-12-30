@@ -16,9 +16,10 @@ class SalesLocationController extends Controller
 
     public function create()
     {
-        $warehouses = Warehouse::where('is_active', true)->orderBy('name')->get();
+        $warehouses = Warehouse::where('is_active', true)->orderBy('sort_order')->orderBy('name')->get();
+        $defaultWarehouseId = Warehouse::defaultId();
 
-        return view('admin.sales-locations.form', compact('warehouses'));
+        return view('admin.sales-locations.form', compact('warehouses', 'defaultWarehouseId'));
     }
 
     public function store(Request $request)
