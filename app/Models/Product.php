@@ -121,6 +121,11 @@ class Product extends Model
         return $this->hasMany(StockItem::class);
     }
 
+    public function recipe()
+    {
+        return $this->hasOne(Recipe::class);
+    }
+
     public function variantAttributes()
     {
         return $this->hasMany(ProductVariantAttribute::class);

@@ -490,6 +490,11 @@
                                     <li>
                                         <a class="dropdown-item" href="{{ route('preorders.index') }}">Pedidos y encargos</a>
                                     </li>
+                                    @if(\App\Services\Print3dService::enabled() && ($isAdmin || $isSupervisor || $isVendedor))
+                                        <li>
+                                            <a class="dropdown-item" href="{{ route('print3d.calculator') }}"><i class="bi bi-calculator"></i> Cotizador Impresión 3D</a>
+                                        </li>
+                                    @endif
                                     @if($isAdmin || $isSupervisor || $isCajero || $isVendedor || $isAlmacenista)
                                         <li>
                                             <a class="dropdown-item" href="{{ route('rma.index') }}">Garantías y devoluciones</a>
@@ -559,6 +564,13 @@
                                         <li>
                                             <a class="dropdown-item" href="{{ route('unit-conversions.index') }}">Conversiones de unidades</a>
                                         </li>
+                                        @if(\App\Services\Print3dService::enabled())
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li class="px-3 text-muted small">Impresión 3D</li>
+                                            <li>
+                                                <a class="dropdown-item" href="{{ route('print3d.calculator') }}"><i class="bi bi-calculator"></i> Calculadora 3D</a>
+                                            </li>
+                                        @endif
                                     @endif
                                 </ul>
                             </li>
@@ -628,6 +640,9 @@
                                     </li>
                                     <li>
                                         <a class="dropdown-item" href="{{ route('settings.fiscal.edit') }}"><i class="bi bi-receipt"></i> Medio de emisión fiscal</a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item" href="{{ route('settings.print3d.edit') }}"><i class="bi bi-box-seam"></i> Impresión 3D</a>
                                     </li>
                                     <li><hr class="dropdown-divider"></li>
                                     <li class="px-3 text-muted small">Tienda en línea</li>

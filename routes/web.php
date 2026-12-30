@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\Print3dCalculatorController;
+use App\Http\Controllers\Print3dSettingsController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\BackupController;
@@ -255,6 +257,17 @@ Route::middleware(['auth', $inventory])->group(function () {
     // Sitios / Depósitos
     Route::resource('warehouses', WarehouseController::class)->except(['show']);
     Route::resource('locations', LocationController::class)->except(['show']);
+
+    // Impresión 3D: guardar producto con receta y descontar consumo/merma (módulo opcional)
+    Route::post('impresion-3d/guardar-producto', [Print3dCalculatorController::class, 'saveProduct'])->name('print3d.save-product');
+    Route::post('impresion-3d/descontar-stock', [Print3dCalculatorController::class, 'deductStock'])->name('print3d.deduct-stock');
+});
+
+// Calculadora / cotizador de Impresión 3D (módulo opcional; accesible también a vendedores)
+Route::middleware(['auth', 'role:admin|supervisor|almacenista|vendedor'])->group(function () {
+    Route::get('impresion-3d/calculadora', [Print3dCalculatorController::class, 'index'])->name('print3d.calculator');
+    Route::post('impresion-3d/parse-slicer', [Print3dCalculatorController::class, 'parseSlicer'])
+        ->middleware('throttle:20,1')->name('print3d.parse-slicer');
 });
 
 // Finanzas: cuentas por pagar, gastos, SENIAT e informes (admin, supervisor y contable)
@@ -357,6 +370,13 @@ Route::middleware(['auth', $adminOnly])->group(function () {
     // Pantalla Smart TV (vitrina dinámica opcional por tienda)
     Route::get('settings/tv', [TvDisplayController::class, 'edit'])->name('settings.tv.edit');
     Route::post('settings/tv', [TvDisplayController::class, 'update'])->name('settings.tv.update');
+
+    // Módulo opcional de Impresión 3D (desactivado por defecto)
+    Route::get('settings/print3d', [Print3dSettingsController::class, 'edit'])->name('settings.print3d.edit');
+    Route::post('settings/print3d', [Print3dSettingsController::class, 'update'])->name('settings.print3d.update');
+    Route::post('settings/print3d/printers', [Print3dSettingsController::class, 'storePrinter'])->name('settings.print3d.printers.store');
+    Route::put('settings/print3d/printers/{printer}', [Print3dSettingsController::class, 'updatePrinter'])->name('settings.print3d.printers.update');
+    Route::delete('settings/print3d/printers/{printer}', [Print3dSettingsController::class, 'destroyPrinter'])->name('settings.print3d.printers.destroy');
 
     // Sala Webcast interactiva (video en vivo + chat público sin clave)
     Route::get('settings/webcast', [WebcastController::class, 'edit'])->name('settings.webcast.edit');

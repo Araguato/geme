@@ -20,6 +20,30 @@ Dieses Dokument hält fest, welche Änderungen (insbesondere an der Datenbank) z
 
 ---
 
+## 2026-12-30 – Módulo opcional Impresión 3D (Calculadora de costos, impresoras, recetas y merma)
+
+- **Branch/Tag:** `master`
+- **Feature/Beschreibung:**
+  - Nuevo módulo opcional **Impresión 3D** desactivado por defecto (`print3d_enabled = 0`; `/impresion-3d/calculadora` responde `404` y queda oculto en el menú hasta que el Admin lo active en `Administración → Impresión 3D`).
+  - `Print3dPrinter`, `Print3dService`, `Print3dSettingsController`, `Print3dCalculatorController` y vistas `settings/print3d.blade.php` + `print3d/calculator.blade.php`:
+    - Perfiles de impresoras 3D (compra, amortización, horas/día, vatios, mantenimiento mensual, % merma/fallos).
+    - Cálculo eléctrico adaptado a Venezuela: **Gasto mensual fijo** (CORPOELEC + UPS/planta ÷ horas de impresión/mes), **Por kWh** (opcional) o **No incluir ($0)**.
+    - Calculadora en vivo conectada al inventario real de materias primas (filamentos/resinas en `KG`, `G`, `L`, `ML` o `UND` + accesorios) con conversión a Bs. BCV.
+    - Lector opcional de metadatos `.gcode` / `.3mf` (Bambu Studio, OrcaSlicer, PrusaSlicer, Cura).
+    - Acciones directas: **Guardar como Producto + Receta automática** (descuenta filamento + merma al vender en TPV), **Descontar consumo / impresión fallida del stock** (Kardex `autoconsumo` o `merma`) y **Copiar presupuesto para WhatsApp**.
+- **Neue Migrationen:**
+  - `2026_12_30_120000_create_print3d_printers_table`
+- **Betroffene Tabellen:**
+  - `print3d_printers` (nueva tabla)
+  - `settings` (nuevas claves `print3d_*`)
+- **Lokale Schritte:**
+  - `php artisan migrate`
+  - `php vendor/phpunit/phpunit/phpunit tests/Feature/Print3dModuleTest.php`
+- **Server/CapRover Schritte:**
+  - Deploy + Force Build desde `master` (la migración corre automáticamente al iniciar el contenedor). Activar solo en tiendas 3D como **Protolab3DAragua** desde `Administración → Impresión 3D`.
+
+---
+
 ## 2026-12-30 – Simplificación de Almacén principal por defecto, limpieza de ubicaciones demo y listado en Sitios / Depósitos
 
 - **Branch/Tag:** `master`
