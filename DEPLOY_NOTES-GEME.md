@@ -20,6 +20,28 @@ Dieses Dokument hält fest, welche Änderungen (insbesondere an der Datenbank) z
 
 ---
 
+## 2026-12-30 – TPV limpio sin ruido visual, categorías en 2 niveles y vista dedicada de Caja (`/cash-shifts`)
+
+- **Branch/Tag:** `master`
+- **Feature/Beschreibung:**
+  - El cierre de caja y el desglose de ingresos del turno se trasladan a su propia vista **`Ventas → Caja / Turno de caja`** (`GET /cash-shifts`, `CashShiftController::index`), dejando en `/pos` solo una cabecera compacta de 1 línea con enlace rápido `Caja / Cerrar turno` (y resumen de turnos abiertos/recientes para Admin/Supervisor en `/cash-shifts`).
+  - Rediseño del TPV (`resources/views/pos/index.blade.php` + `PosController::index`):
+    - Proporción enfocada al catálogo (`col-lg-7` catálogo / `col-lg-5` venta actual).
+    - Navegación en **2 niveles tipo App de Restaurante** (**Cuadrícula visual de categorías → Productos** con botón `← Categorías`, pestaña `Todos` y buscador global por nombre, categoría, SKU o código de barras).
+    - Limpieza automática de prefijos repetidos en categorías (ej. `Tecno · Cables` → muestra `Cables` en las tarjetas y agrupa por prefijo cuando hay 2+ grupos).
+    - Limpieza de campos que no aplican durante el cobro: `Referencia` se oculta automáticamente para efectivo (`$` / `Bs`), el selector `Documento` solo se muestra a Admin/Supervisor (para cajeros queda implícito `Factura`), `Cliente` se compacta a 1 línea ocultando el texto de RIF cuando es cliente contado, y el stock de ubicación única se muestra como badge corto (`12 disp.`).
+    - Total en el carrito con referencia rápida en Bs (tasa BCV del día).
+- **Neue Migrationen:**
+  - Keine (sin migraciones de base de datos)
+- **Betroffene Tabellen:**
+  - Keine
+- **Lokale Schritte:**
+  - `php artisan test tests/Feature/PosCategoryFilterTest.php tests/Feature/PosMixedPaymentTest.php tests/Feature/RoleAccessAndPosStockTest.php tests/Feature/StockUnificationAndPosPriceTest.php tests/Feature/WarehouseDefaultsAndCleanupTest.php tests/Feature/WarehouseStockFlowTest.php`
+- **Server/CapRover Schritte:**
+  - Deploy + Force Build desde `master` (no requiere migraciones; `view:clear`/`route:clear` corren automáticamente al iniciar el contenedor).
+
+---
+
 ## 2026-12-30 – Selector visual de categorías en TPV (`/pos`)
 
 - **Branch/Tag:** `master`

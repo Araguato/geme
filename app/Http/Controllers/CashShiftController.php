@@ -4,12 +4,66 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\CashShift;
+use App\Models\Payment;
 use App\Models\SalesLocation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class CashShiftController extends Controller
 {
+    public function index()
+    {
+        $user = Auth::user();
+        $activeShift = CashShift::activeFor($user);
+        $salesLocations = SalesLocation::where('is_active', true)->orderBy('name')->get();
+
+        $paymentSummary = [];
+        $casheaInitial = 0;
+        $casheaFinanced = 0;
+        $totalReceived = 0;
+        $cashBsTotal = 0;
+        $expected = [
+            'cash' => 0.0,
+            'cash_bs' => 0.0,
+            'punto' => 0.0,
+            'pagomovil' => 0.0,
+            'cashea' => 0.0,
+            'other' => 0.0,
+        ];
+
+        if ($activeShift) {
+            $payments = Payment::where('cash_shift_id', $activeShift->id)->get();
+            foreach ($payments as $payment) {
+                $method = $payment->method;
+                $amount = (float) $payment->amount;
+                $paymentSummary[$method] = ($paymentSummary[$method] ?? 0) + $amount;
+                $totalReceived += $amount;
+                if ($method === 'cash_bs') {
+                    $cashBsTotal += (float) ($payment->amount_bs ?? 0);
+                }
+                if ($method === 'cashea') {
+                    $casheaInitial += $amount;
+                    $casheaFinanced += (float) ($payment->cashea_financed_amount ?? 0);
+                }
+            }
+            $expected = self::expectedByMethod($activeShift);
+        }
+
+        $canManageAllShifts = $user?->hasAnyRole(['admin', 'supervisor']) ?? false;
+        $openShifts = $canManageAllShifts
+            ? CashShift::where('is_active', true)->with(['user', 'salesLocation'])->latest('opened_at')->get()
+            : collect();
+        $recentShifts = $canManageAllShifts
+            ? CashShift::where('is_active', false)->with(['user', 'salesLocation'])->latest('closed_at')->limit(10)->get()
+            : collect();
+
+        return view('cash_shifts.index', compact(
+            'activeShift', 'salesLocations', 'paymentSummary',
+            'casheaInitial', 'casheaFinanced', 'totalReceived', 'cashBsTotal', 'expected',
+            'canManageAllShifts', 'openShifts', 'recentShifts'
+        ));
+    }
+
     public function open(Request $request)
     {
         $data = $request->validate([
@@ -90,10 +144,10 @@ class CashShiftController extends Controller
                     : ' Diferencia: $ ' . number_format($difference, 2) . ($difference > 0 ? ' (sobra)' : ' (falta)') . '.';
             }
 
-            return redirect()->route('pos.index')->with('success', $message);
+            return redirect()->route('cash-shifts.index')->with('success', $message);
         }
 
-        return redirect()->route('pos.index')->with('error', 'No tienes un turno de caja abierto.');
+        return redirect()->route('cash-shifts.index')->with('error', 'No tienes un turno de caja abierto.');
     }
 
     /**

@@ -17,23 +17,25 @@ class PosCategoryFilterTest extends TestCase
 
     private User $cashier;
 
+    private SalesLocation $shop;
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        $shop = SalesLocation::create(['name' => 'Tienda Zuata', 'is_active' => true]);
+        $this->shop = SalesLocation::create(['name' => 'Tienda Zuata', 'is_active' => true]);
         $this->cashier = User::factory()->create();
         $this->cashier->roles()->attach(Role::firstOrCreate(['name' => 'cajero'])->id);
         CashShift::create([
             'user_id' => $this->cashier->id,
-            'sales_location_id' => $shop->id,
+            'sales_location_id' => $this->shop->id,
             'opened_at' => now(),
             'opening_amount' => 0,
             'is_active' => true,
         ]);
     }
 
-    public function test_pos_shows_active_categories_with_sellable_products_and_counts(): void
+    public function test_pos_shows_active_categories_with_short_names_images_and_counts(): void
     {
         $cables = Category::create([
             'name' => 'Tecno · Cables',
@@ -58,10 +60,10 @@ class PosCategoryFilterTest extends TestCase
         $response->assertOk()
             ->assertSee('id="pos-categories"', false)
             ->assertSee('data-category-id="' . $cables->id . '"', false)
-            ->assertSee('Tecno · Cables')
+            ->assertSee('data-category-short="Cables"', false)
             ->assertSee('storage/categories/cables.jpg', false)
             ->assertSee('data-category-id="' . $audio->id . '"', false)
-            ->assertSee('Tecno · Audífonos')
+            ->assertSee('data-category-short="Audífonos"', false)
             ->assertDontSee('Categoría Vacía')
             ->assertDontSee('Categoría Oculta')
             ->assertDontSee('Producto Oculto')
@@ -73,30 +75,21 @@ class PosCategoryFilterTest extends TestCase
         });
     }
 
-    public function test_pos_categories_count_variants_and_expose_search_metadata_and_toggle(): void
+    public function test_pos_groups_shared_prefixes_counts_variants_and_exposes_search_metadata(): void
     {
-        $categories = [];
-        for ($i = 1; $i <= 9; $i++) {
-            $cat = Category::create(['name' => "Cat {$i}", 'is_active' => true]);
-            $categories[] = $cat;
-            Product::create([
-                'category_id' => $cat->id,
-                'name' => "Producto {$i}",
-                'sku' => "SKU-00{$i}",
-                'price' => 5.00,
-                'is_active' => true,
-            ]);
-        }
+        $cat1 = Category::create(['name' => 'Tecno · Cables', 'is_active' => true]);
+        $cat2 = Category::create(['name' => 'Tecno · Fundas', 'is_active' => true]);
+        $cat3 = Category::create(['name' => '3D · Llaveros', 'is_active' => true]);
+        $cat4 = Category::create(['name' => '3D · Soportes', 'is_active' => true]);
 
-        // Producto padre con 2 variantes en Cat 1: el TPV vende las variantes, no el padre
-        $parent = Product::create([
-            'category_id' => $categories[0]->id,
-            'name' => 'Funda Silicone',
-            'price' => 6.00,
-            'is_active' => true,
-        ]);
+        Product::create(['category_id' => $cat1->id, 'name' => 'Cable Rápido', 'sku' => 'SKU-001', 'price' => 5.00, 'is_active' => true]);
+        Product::create(['category_id' => $cat3->id, 'name' => 'Llavero PLA', 'sku' => 'SKU-3D1', 'price' => 2.00, 'is_active' => true]);
+        Product::create(['category_id' => $cat4->id, 'name' => 'Soporte Celular', 'sku' => 'SKU-3D2', 'price' => 4.00, 'is_active' => true]);
+
+        // Producto padre con 2 variantes en Tecno · Fundas: el TPV vende las variantes, no el padre
+        $parent = Product::create(['category_id' => $cat2->id, 'name' => 'Funda Silicone', 'price' => 6.00, 'is_active' => true]);
         Product::create([
-            'category_id' => $categories[0]->id,
+            'category_id' => $cat2->id,
             'parent_product_id' => $parent->id,
             'name' => 'Funda Silicone',
             'variant_attributes' => ['Color' => 'Negro'],
@@ -105,7 +98,7 @@ class PosCategoryFilterTest extends TestCase
             'is_active' => true,
         ]);
         Product::create([
-            'category_id' => $categories[0]->id,
+            'category_id' => $cat2->id,
             'parent_product_id' => $parent->id,
             'name' => 'Funda Silicone',
             'variant_attributes' => ['Color' => 'Azul'],
@@ -117,14 +110,52 @@ class PosCategoryFilterTest extends TestCase
         $response = $this->actingAs($this->cashier)->get('/pos');
 
         $response->assertOk()
-            ->assertSee('id="pos-categories-toggle"', false)
+            ->assertSee('id="pos-group-pills"', false)
+            ->assertSee('data-group="Tecno"', false)
+            ->assertSee('data-group="3D"', false)
             ->assertSee('sku-001', false)
-            ->assertSee('fnd-neg', false)
-            ->assertDontSee('Sin categoría');
+            ->assertSee('fnd-neg', false);
 
-        $response->assertViewHas('categoryCounts', function ($counts) use ($categories) {
-            // Producto 1 + 2 variantes = 3 (no 4)
-            return (int) ($counts[$categories[0]->id] ?? 0) === 3;
+        $response->assertViewHas('categoryCounts', function ($counts) use ($cat2) {
+            return (int) ($counts[$cat2->id] ?? 0) === 2;
         });
+    }
+
+    public function test_pos_moves_cash_shift_closing_to_dedicated_page_and_hides_extra_fields_for_cashier(): void
+    {
+        $cat = Category::create(['name' => 'General', 'is_active' => true]);
+        Product::create(['category_id' => $cat->id, 'name' => 'Producto A', 'price' => 10, 'is_active' => true]);
+
+        // En /pos con turno abierto no aparece el formulario de cierre de caja ni el selector de documento para cajero
+        $this->actingAs($this->cashier)->get('/pos')
+            ->assertOk()
+            ->assertDontSee('name="counted_cash"', false)
+            ->assertSee('Caja / Cerrar turno')
+            ->assertSee('type="hidden" name="document_kind"', false);
+
+        // El formulario de cierre y desglose viven en /cash-shifts
+        $this->actingAs($this->cashier)->get('/cash-shifts')
+            ->assertOk()
+            ->assertSee('Cierre de caja')
+            ->assertSee('name="counted_cash"', false);
+
+        // Admin sí puede elegir documento (Factura / Nota de entrega) y ve el resumen general en /cash-shifts
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Role::firstOrCreate(['name' => 'admin'])->id);
+        CashShift::create([
+            'user_id' => $admin->id,
+            'sales_location_id' => $this->shop->id,
+            'opened_at' => now(),
+            'opening_amount' => 50,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)->get('/pos')
+            ->assertOk()
+            ->assertSee('Nota de entrega (sin factura)');
+
+        $this->actingAs($admin)->get('/cash-shifts')
+            ->assertOk()
+            ->assertSee('Turnos abiertos actualmente');
     }
 }

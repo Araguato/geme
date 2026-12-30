@@ -488,6 +488,9 @@
                                         <a class="dropdown-item" href="{{ route('pos.index') }}">TPV / Punto de venta</a>
                                     </li>
                                     <li>
+                                        <a class="dropdown-item" href="{{ route('cash-shifts.index') }}">Caja / Turno de caja</a>
+                                    </li>
+                                    <li>
                                         <a class="dropdown-item" href="{{ route('preorders.index') }}">Pedidos y encargos</a>
                                     </li>
                                     @if(\App\Services\Print3dService::enabled() && ($isAdmin || $isSupervisor || $isVendedor))

@@ -54,34 +54,47 @@ class PosController extends Controller
 
         $uncategorizedCount = (int) ($categoryCounts['none'] ?? 0);
 
+        // Agrupación automática por prefijo (ej. "Tecno · Cables" -> grupo "Tecno", etiqueta "Cables")
+        // solo cuando 2 o más categorías comparten el mismo prefijo.
+        $parsedPrefixes = $categories->mapWithKeys(function ($cat) {
+            if (preg_match('/^([^·\/]+?)\s*(?:·|\/)\s*(.+)$/u', $cat->name, $m)) {
+                return [$cat->id => ['prefix' => trim($m[1]), 'short' => trim($m[2])]];
+            }
+            return [$cat->id => ['prefix' => null, 'short' => $cat->name]];
+        });
+
+        $prefixCounts = $parsedPrefixes
+            ->pluck('prefix')
+            ->filter()
+            ->countBy();
+
+        $sharedPrefixes = $prefixCounts->filter(fn ($count) => $count >= 2)->keys()->all();
+
+        $categoryItems = $categories->map(function ($cat) use ($parsedPrefixes, $sharedPrefixes, $categoryCounts) {
+            $parsed = $parsedPrefixes[$cat->id];
+            $hasSharedPrefix = $parsed['prefix'] !== null && in_array($parsed['prefix'], $sharedPrefixes, true);
+            return [
+                'id' => $cat->id,
+                'name' => $cat->name,
+                'short_name' => $hasSharedPrefix ? $parsed['short'] : $cat->name,
+                'group' => $hasSharedPrefix ? $parsed['prefix'] : (count($sharedPrefixes) > 0 ? 'Otras' : ''),
+                'image_path' => $cat->image_path,
+                'count' => (int) ($categoryCounts[$cat->id] ?? 0),
+            ];
+        })->values();
+
+        $categoryGroups = $categoryItems
+            ->pluck('group')
+            ->filter(fn ($g) => $g !== '')
+            ->countBy()
+            ->all();
+
         $customers = Party::where('is_active', true)
             ->whereNotNull('document_number')
             ->orderBy('name')
             ->get(['id', 'name', 'document_number', 'document_type']);
 
         $salesLocations = SalesLocation::where('is_active', true)->orderBy('name')->get();
-
-        $paymentSummary = [];
-        $casheaInitial = 0;
-        $casheaFinanced = 0;
-        $totalReceived = 0;
-        $cashBsTotal = 0;
-        if ($activeShift) {
-            $payments = Payment::where('cash_shift_id', $activeShift->id)->get();
-            foreach ($payments as $payment) {
-                $method = $payment->method;
-                $amount = (float) $payment->amount;
-                $paymentSummary[$method] = ($paymentSummary[$method] ?? 0) + $amount;
-                $totalReceived += $amount;
-                if ($method === 'cash_bs') {
-                    $cashBsTotal += (float) ($payment->amount_bs ?? 0);
-                }
-                if ($method === 'cashea') {
-                    $casheaInitial += $amount;
-                    $casheaFinanced += (float) ($payment->cashea_financed_amount ?? 0);
-                }
-            }
-        }
 
         // Depósito del negocio donde está abierta la caja; si solo existe un depósito activo
         // en la instalación, se usa por defecto sin exigir configuración adicional.
@@ -91,9 +104,9 @@ class PosController extends Controller
         $canChangePrice = $this->canChangePrice();
 
         return view('pos.index', compact(
-            'activeShift', 'products', 'categories', 'categoryCounts', 'uncategorizedCount',
+            'activeShift', 'products', 'categories', 'categoryItems', 'categoryGroups',
+            'categoryCounts', 'uncategorizedCount',
             'customers', 'salesLocations',
-            'paymentSummary', 'casheaInitial', 'casheaFinanced', 'totalReceived', 'cashBsTotal',
             'shopWarehouseId', 'canChangePrice'
         ));
     }

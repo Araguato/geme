@@ -163,6 +163,7 @@ Route::middleware(['auth', $sales])->group(function () {
     Route::get('pos', [PosController::class, 'index'])->name('pos.index');
     Route::post('pos', [PosController::class, 'store'])->name('pos.store');
     Route::get('pos/ticket/{order}', [PosController::class, 'ticket'])->name('pos.ticket');
+    Route::get('cash-shifts', [CashShiftController::class, 'index'])->name('cash-shifts.index');
     Route::post('cash-shifts/open', [CashShiftController::class, 'open'])->name('cash-shifts.open');
     Route::post('cash-shifts/close', [CashShiftController::class, 'close'])->name('cash-shifts.close');
 
