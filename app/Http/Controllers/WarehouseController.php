@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\Location;
 use App\Models\Warehouse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class WarehouseController extends Controller
 {
@@ -36,9 +38,27 @@ class WarehouseController extends Controller
         $data['is_active'] = $request->boolean('is_active', true);
         $data['sort_order'] = $data['sort_order'] ?? 0;
 
-        Warehouse::create($data);
+        DB::transaction(function () use ($data) {
+            $warehouse = Warehouse::create($data);
 
-        return redirect()->route('warehouses.index')->with('success', 'Depósito creado.');
+            // Crear ubicación "General" por defecto para que el depósito pueda asignarse a productos de inmediato
+            $baseCode = strtoupper(trim((string) $warehouse->code)) . '-GEN';
+            $code = substr($baseCode, 0, 50);
+            $suffix = 2;
+            while (Location::where('code', $code)->exists()) {
+                $tag = '-' . $suffix++;
+                $code = substr($baseCode, 0, 50 - strlen($tag)) . $tag;
+            }
+
+            $warehouse->locations()->create([
+                'code' => $code,
+                'name' => 'General',
+                'is_active' => true,
+                'sort_order' => 0,
+            ]);
+        });
+
+        return redirect()->route('warehouses.index')->with('success', 'Depósito creado con su ubicación «General» lista para asignar productos.');
     }
 
     public function edit(Warehouse $warehouse)

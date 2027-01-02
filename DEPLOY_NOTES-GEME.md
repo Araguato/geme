@@ -20,6 +20,23 @@ Dieses Dokument hält fest, welche Änderungen (insbesondere an der Datenbank) z
 
 ---
 
+## 2027-01-02 – Corrección del selector de ubicaciones en productos y ubicación `General` automática al crear depósito
+
+- **Branch/Tag:** `master`
+- **Feature/Beschreibung:**
+  - Corrige `ReferenceError: filterProductLocations / showLocationDetails is not defined` en `resources/views/products/create.blade.php` y `edit.blade.php` (las funciones estaban encapsuladas dentro de un IIFE mientras los `<select>` las invocaban por `onchange`). Ahora se enlazan con `addEventListener`, ocultan/deshabilitan opciones de otros depósitos con `hidden`/`disabled`, sincronizan el depósito al elegir ubicación y avisan si un depósito aún no tiene ubicaciones internas.
+  - `WarehouseController::store()` crea automáticamente una ubicación `General` (`<CODIGO>-GEN`) al registrar un depósito nuevo para que pueda asignarse de inmediato a productos.
+- **Neue Migrationen:**
+  - Keine (sin migraciones de base de datos)
+- **Betroffene Tabellen:**
+  - Keine
+- **Lokale Schritte:**
+  - `php artisan test tests/Feature/WarehouseDefaultsAndCleanupTest.php tests/Feature/WarehouseStockFlowTest.php tests/Feature/ProductLocationAndMobileNavTest.php`
+- **Server/CapRover Schritte:**
+  - Deploy + Force Build desde `master` (no requiere migraciones).
+
+---
+
 ## 2027-01-02 – Corrección integral de códigos de barras (Barcode: esquema, TPV con multiplicador, facturas y CSV)
 
 - **Branch/Tag:** `master`

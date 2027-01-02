@@ -181,4 +181,60 @@ class WarehouseDefaultsAndCleanupTest extends TestCase
             'location_id' => null,
         ]);
     }
+
+    public function test_creating_a_warehouse_automatically_creates_its_general_location_and_product_forms_bind_location_filters(): void
+    {
+        $admin = $this->user('admin');
+        $category = Category::create(['name' => 'Electrónica', 'is_active' => true]);
+
+        $this->actingAs($admin)->post('/warehouses', [
+            'code' => 'MCY',
+            'name' => 'Cosmonauta',
+            'address' => 'Centro Comercial La Estación',
+            'is_active' => 1,
+        ])->assertRedirect(route('warehouses.index'));
+
+        $warehouse = Warehouse::where('code', 'MCY')->sole();
+        $location = Location::where('warehouse_id', $warehouse->id)->sole();
+        $this->assertSame('MCY-GEN', $location->code);
+        $this->assertSame('General', $location->name);
+        $this->assertTrue((bool) $location->is_active);
+
+        $product = Product::create([
+            'category_id' => $category->id,
+            'name' => 'Soporte Celular',
+            'price' => 5,
+            'is_active' => true,
+        ]);
+
+        // Los formularios de producto exponen la nueva ubicación y enlazan el filtro sin ReferenceError
+        $this->actingAs($admin)->get("/products/{$product->id}/edit")
+            ->assertOk()
+            ->assertSee('Cosmonauta')
+            ->assertSee('General (Cosmonauta)')
+            ->assertSee('window.filterProductLocations = filterProductLocations;', false)
+            ->assertDontSee('onchange="filterProductLocations()"', false);
+
+        $this->actingAs($admin)->get('/products/create')
+            ->assertOk()
+            ->assertSee('General (Cosmonauta)')
+            ->assertSee('window.filterProductLocations = filterProductLocations;', false)
+            ->assertDontSee('onchange="filterProductLocations()"', false);
+
+        // Asignar la ubicación del depósito nuevo al producto funciona
+        $this->actingAs($admin)->put("/products/{$product->id}", [
+            'category_id' => $category->id,
+            'name' => 'Soporte Celular',
+            'price' => 5,
+            'warehouse_id' => $warehouse->id,
+            'location_id' => $location->id,
+            'is_active' => 1,
+        ])->assertRedirect(route('products.index'));
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'warehouse_id' => $warehouse->id,
+            'location_id' => $location->id,
+        ]);
+    }
 }
