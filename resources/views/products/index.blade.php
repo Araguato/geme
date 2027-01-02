@@ -83,8 +83,36 @@
                     <span class="badge bg-info ms-1" title="Tiene {{ $product->variants->count() }} variantes"><i class="bi bi-layers"></i> {{ $product->variants->count() }}</span>
                 @endif
             </td>
-            <td>{{ $product->sku }}</td>
-            <td>{{ $product->barcodes?->first()?->barcode ?? '-' }}</td>
+            <td>{{ $product->sku ?: '-' }}</td>
+            <td>
+                @php
+                    $firstBarcode = $product->barcodes?->first();
+                @endphp
+                @if($firstBarcode)
+                    @php
+                        $mult = (float) ($firstBarcode->multiplier ?? 1);
+                        $multLabel = $mult != 1.0 ? '×' . rtrim(rtrim(number_format($mult, 3, '.', ''), '0'), '.') : '';
+                        $extraCount = $product->barcodes->count() - 1;
+                        $allBarcodesTitle = $product->barcodes->map(function ($b) {
+                            $m = (float) ($b->multiplier ?? 1);
+                            $parts = array_filter([
+                                $b->label,
+                                $m != 1.0 ? '×' . rtrim(rtrim(number_format($m, 3, '.', ''), '0'), '.') : null,
+                            ]);
+                            return $b->barcode . ($parts ? ' (' . implode(', ', $parts) . ')' : '');
+                        })->implode(' | ');
+                    @endphp
+                    <span class="font-monospace small" title="{{ $allBarcodesTitle }}">{{ $firstBarcode->barcode }}</span>
+                    @if($multLabel)
+                        <span class="badge bg-light text-dark border ms-1">{{ $multLabel }}</span>
+                    @endif
+                    @if($extraCount > 0)
+                        <span class="badge bg-secondary ms-1" title="{{ $allBarcodesTitle }}">+{{ $extraCount }}</span>
+                    @endif
+                @else
+                    <span class="text-muted">-</span>
+                @endif
+            </td>
             <td>{{ $product->category?->name }}</td>
             <td>
                 @php

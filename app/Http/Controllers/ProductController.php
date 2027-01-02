@@ -132,6 +132,8 @@ class ProductController extends Controller
             return $uploadError;
         }
 
+        $this->normalizeBarcodesInput($request);
+
         $data = $request->validate([
             'category_id' => 'required|exists:categories,id',
             'name' => 'required|string|max:255',
@@ -157,7 +159,7 @@ class ProductController extends Controller
             'base_unit_id' => 'nullable|exists:units,id',
             'barcodes' => 'nullable|array',
             // Barcode opcional: cualquier cadena corta, distinta y única en la tabla de barcodes
-            'barcodes.*.barcode' => 'nullable|string|max:50|distinct|unique:product_barcodes,barcode',
+            'barcodes.*.barcode' => 'nullable|string|max:50|distinct:ignore_case|unique:product_barcodes,barcode',
             'barcodes.*.label' => 'nullable|string|max:50',
             'barcodes.*.multiplier' => 'nullable|numeric|min:0.001',
             // La sección de variantes oculta envía filas vacías: solo son obligatorias si se marcó "tiene variantes"
@@ -303,6 +305,8 @@ class ProductController extends Controller
 
     public function label(Product $product)
     {
+        $product->load('barcodes');
+
         return view('products.label', compact('product'));
     }
 
@@ -357,6 +361,8 @@ class ProductController extends Controller
             return $uploadError;
         }
 
+        $this->normalizeBarcodesInput($request);
+
         $data = $request->validate([
             'category_id' => 'required|exists:categories,id',
             'name' => 'required|string|max:255',
@@ -385,7 +391,7 @@ class ProductController extends Controller
             'base_unit_id' => 'nullable|exists:units,id',
             'barcodes' => 'nullable|array',
             // En edición: mismo criterio flexible, evitando colisión con otros productos
-            'barcodes.*.barcode' => 'nullable|string|max:50|distinct|unique:product_barcodes,barcode,' . $product->id . ',product_id',
+            'barcodes.*.barcode' => 'nullable|string|max:50|distinct:ignore_case|unique:product_barcodes,barcode,' . $product->id . ',product_id',
             'barcodes.*.label' => 'nullable|string|max:50',
             'barcodes.*.multiplier' => 'nullable|numeric|min:0.001',
             'variant_attributes' => 'nullable|array',
@@ -476,6 +482,7 @@ class ProductController extends Controller
             'is_raw_material',
             'default_unit',
         ]);
+        $before['barcodes'] = $product->barcodes()->orderBy('id')->pluck('barcode')->all();
 
         DB::transaction(function () use ($product, $data, $barcodes, $uploadedImages, $legacyImage, $mainImageId, $deleteImages, $variantAttributes, $updateVariants, $newVariants, $deleteVariants, $request) {
             $product->update($data);
@@ -601,6 +608,7 @@ class ProductController extends Controller
             'is_raw_material',
             'default_unit',
         ]);
+        $after['barcodes'] = $product->barcodes()->orderBy('id')->pluck('barcode')->all();
 
         // Auditoría de cambios de producto (precio, estado, etc.)
         AuditLog::create([
@@ -761,6 +769,39 @@ class ProductController extends Controller
         return redirect()
             ->route('products.prices.edit')
             ->with('success', "Precios actualizados: {$count} productos afectados con un ajuste del {$percentage}%.");
+    }
+
+    /**
+     * Normaliza los códigos de barras antes de validar: recorta espacios y descarta filas vacías
+     * para evitar falsos duplicados o colisiones con espacios accidentales.
+     */
+    private function normalizeBarcodesInput(Request $request): void
+    {
+        $raw = $request->input('barcodes');
+        if (!is_array($raw)) {
+            return;
+        }
+
+        $normalized = [];
+        foreach ($raw as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $code = trim((string) ($row['barcode'] ?? ''));
+            if ($code === '') {
+                continue;
+            }
+            $label = trim((string) ($row['label'] ?? ''));
+            $normalized[] = [
+                'barcode' => $code,
+                'label' => $label !== '' ? $label : null,
+                'multiplier' => isset($row['multiplier']) && trim((string) $row['multiplier']) !== ''
+                    ? $row['multiplier']
+                    : 1,
+            ];
+        }
+
+        $request->merge(['barcodes' => $normalized]);
     }
 
     /**

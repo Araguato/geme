@@ -16,7 +16,10 @@
         <p class="mb-3 small text-muted">{{ Str::limit($product->description_zh, 100) }}</p>
     @endif
     @if($product->sku)
-        <p class="small text-muted mb-2">SKU: {{ $product->sku }}</p>
+        <p class="small text-muted mb-1">SKU: {{ $product->sku }}</p>
+    @endif
+    @if($product->barcodes->first())
+        <p class="small text-muted font-monospace mb-2">Barcode: {{ $product->barcodes->first()->barcode }}</p>
     @endif
     <div class="row">
         <div class="col-6">

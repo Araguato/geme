@@ -8,6 +8,7 @@ use App\Models\StockItem;
 use App\Models\SupplierInvoiceItem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Apoyo del formulario de facturas de proveedor: buscar productos al escribir y crear
@@ -20,6 +21,7 @@ class SupplierInvoiceProductController extends Controller
         $term = trim((string) $request->query('q', ''));
 
         $query = Product::query()
+            ->with('barcodes')
             ->where('is_active', true)
             // Un producto con variantes se compra por variante, no por el padre
             ->where(function ($q) {
@@ -47,10 +49,16 @@ class SupplierInvoiceProductController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        $request->merge([
+            'sku' => is_string($request->input('sku')) && trim($request->input('sku')) !== '' ? trim($request->input('sku')) : null,
+            'barcode' => is_string($request->input('barcode')) && trim($request->input('barcode')) !== '' ? trim($request->input('barcode')) : null,
+        ]);
+
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'category_id' => 'required|exists:categories,id',
             'sku' => 'nullable|string|max:50|unique:products,sku',
+            'barcode' => 'nullable|string|max:50|unique:product_barcodes,barcode',
             'default_unit' => 'nullable|string|max:20',
             'cost' => 'nullable|numeric|min:0',
             'price' => 'nullable|numeric|min:0',
@@ -60,11 +68,12 @@ class SupplierInvoiceProductController extends Controller
             'name.required' => 'Escribe el nombre del producto.',
             'category_id.required' => 'Elige una categoría.',
             'sku.unique' => 'Ya existe un producto con ese SKU.',
+            'barcode.unique' => 'Ya existe un producto con ese código de barras.',
         ]);
 
         $name = trim($data['name']);
 
-        $existing = Product::whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first();
+        $existing = Product::with('barcodes')->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first();
         if ($existing) {
             return response()->json([
                 'message' => 'Ya existe un producto con ese nombre.',
@@ -74,25 +83,37 @@ class SupplierInvoiceProductController extends Controller
         }
 
         $cost = (float) ($data['cost'] ?? 0);
+        $barcode = $data['barcode'] ?? null;
 
-        $product = Product::create([
-            'name' => $name,
-            'category_id' => $data['category_id'],
-            'sku' => isset($data['sku']) && trim($data['sku']) !== '' ? trim($data['sku']) : null,
-            'default_unit' => $data['default_unit'] ?? null,
-            'cost' => $cost,
-            // Sin precio de venta indicado se usa el costo: debe revisarse en Productos
-            'price' => isset($data['price']) ? (float) $data['price'] : $cost,
-            'tax_rate' => (float) ($data['tax_rate'] ?? 0),
-            'is_active' => true,
-            // Por defecto controla inventario, para que la compra sume stock
-            'is_stock_tracked' => $request->boolean('is_stock_tracked', true),
-            'is_prepared' => false,
-            'is_raw_material' => false,
-            'is_service' => false,
-            'is_tax_inclusive' => true,
-            'is_price_change_allowed' => false,
-        ]);
+        $product = DB::transaction(function () use ($data, $name, $cost, $barcode, $request) {
+            $product = Product::create([
+                'name' => $name,
+                'category_id' => $data['category_id'],
+                'sku' => $data['sku'] ?? null,
+                'default_unit' => $data['default_unit'] ?? null,
+                'cost' => $cost,
+                // Sin precio de venta indicado se usa el costo: debe revisarse en Productos
+                'price' => isset($data['price']) ? (float) $data['price'] : $cost,
+                'tax_rate' => (float) ($data['tax_rate'] ?? 0),
+                'is_active' => true,
+                // Por defecto controla inventario, para que la compra sume stock
+                'is_stock_tracked' => $request->boolean('is_stock_tracked', true),
+                'is_prepared' => false,
+                'is_raw_material' => false,
+                'is_service' => false,
+                'is_tax_inclusive' => true,
+                'is_price_change_allowed' => false,
+            ]);
+
+            if ($barcode !== null) {
+                $product->barcodes()->create([
+                    'barcode' => $barcode,
+                    'multiplier' => 1,
+                ]);
+            }
+
+            return $product->load('barcodes');
+        });
 
         AuditLog::create([
             'user_id' => $request->user()?->id,
@@ -163,10 +184,13 @@ class SupplierInvoiceProductController extends Controller
 
     private function payload(Product $p, array $hint = []): array
     {
+        $firstBarcode = $p->relationLoaded('barcodes') ? $p->barcodes->first()?->barcode : $p->barcodes()->value('barcode');
+
         return [
             'id' => $p->id,
             'name' => $p->name,
             'sku' => $p->sku,
+            'barcode' => $firstBarcode,
             'default_unit' => $p->default_unit,
             'purchase_unit' => $p->purchase_unit,
             'purchase_unit_factor' => $p->purchase_unit_factor !== null ? (float) $p->purchase_unit_factor : null,

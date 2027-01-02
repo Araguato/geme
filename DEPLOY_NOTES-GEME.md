@@ -20,6 +20,28 @@ Dieses Dokument hält fest, welche Änderungen (insbesondere an der Datenbank) z
 
 ---
 
+## 2027-01-02 – Corrección integral de códigos de barras (Barcode: esquema, TPV con multiplicador, facturas y CSV)
+
+- **Branch/Tag:** `master`
+- **Feature/Beschreibung:**
+  - Amplía `product_barcodes.barcode` de `VARCHAR(32)` a `VARCHAR(50)` para alinear el esquema con la validación (`max:50`) y soportar códigos largos (GS1-128 / Code-128).
+  - `ProductController`: normalización previa a validación (`trim`, descarte de filas vacías, `distinct:ignore_case`) y auditoría de barcodes en `AuditLog`.
+  - Formularios de producto (`products/create.blade.php`, `products/edit.blade.php`): separa claramente **Código / SKU interno** de **Códigos de barras**, permite alfanuméricos y bloquea `Enter` del lector USB para evitar envíos accidentales del formulario.
+  - Listado (`products/index.blade.php`), etiqueta (`products/label.blade.php`) y ficha pública (`catalog/show.blade.php`): muestran barcode principal en monoespaciado, multiplicador (`×N`) e insignia `+N` cuando hay varios barcodes.
+  - TPV (`pos/index.blade.php`): escaneo directo con `Enter` que agrega al carrito aplicando el `multiplier` de empaque (ej. caja `×12`) o por SKU exacto, y reemplaza el QR obsoleto de `chart.googleapis.com` por generación local con `qrcodejs`.
+  - Creación rápida en facturas de proveedor (`SupplierInvoiceProductController` + `admin/suppliers/invoices/form.blade.php`): agrega campo opcional `barcode` independiente de `sku` y prellena códigos EAN de 8–14 dígitos en `barcode`.
+  - Traspaso CSV (`CatalogExporter` / `CatalogImporter`): exportación limpia sin `::1` para barcodes de unidad sin etiqueta, soporte para encabezados `barcode`/`barcodes`/`ean`, validación de longitud y multiplicador `> 0`, y emparejamiento por barcode para productos sin SKU.
+- **Neue Migrationen:**
+  - `2027_01_02_000001_widen_barcode_column_on_product_barcodes_table`
+- **Betroffene Tabellen:**
+  - `product_barcodes` (columna `barcode` ampliada a `VARCHAR(50)`)
+- **Lokale Schritte:**
+  - `php artisan test tests/Feature/ProductBarcodeFlowTest.php tests/Feature/CatalogTransferTest.php tests/Feature/PosCategoryFilterTest.php tests/Feature/SupplierInvoiceProductSearchTest.php tests/Feature/ProductSearchTest.php tests/Feature/PublicCatalogAndMetaFeedTest.php` (41 passed, 362 assertions)
+- **Server/CapRover Schritte:**
+  - Deploy + Force Build desde `master` en cada app GEME (la migración `php artisan migrate --force` corre automáticamente al iniciar el contenedor).
+
+---
+
 ## 2026-12-30 – TPV limpio sin ruido visual, categorías en 2 niveles y vista dedicada de Caja (`/cash-shifts`)
 
 - **Branch/Tag:** `master`

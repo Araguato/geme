@@ -353,7 +353,7 @@
                             <label class="form-label">Nombre *</label>
                             <input type="text" name="name" class="form-control" maxlength="255" required>
                         </div>
-                        <div class="col-md-7">
+                        <div class="col-12">
                             <label class="form-label">Categoría *</label>
                             <select name="category_id" class="form-select" required>
                                 <option value="">— Seleccione —</option>
@@ -362,9 +362,13 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-5">
-                            <label class="form-label">SKU</label>
-                            <input type="text" name="sku" class="form-control" maxlength="50">
+                        <div class="col-md-6">
+                            <label class="form-label">Código / SKU interno</label>
+                            <input type="text" name="sku" class="form-control" maxlength="50" placeholder="Ej: HNY-0248">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Barcode (EAN / UPC)</label>
+                            <input type="text" name="barcode" class="form-control font-monospace" maxlength="50" autocomplete="off" placeholder="Escanea o escribe el EAN">
                         </div>
                         <div class="col-md-4">
                             <label class="form-label">Unidad</label>
@@ -679,7 +683,9 @@
                     : ' · sin costo previo' + (p.price ? ', venta ' + Number(p.price).toFixed(2) : '');
                 b.innerHTML = '<div class="fw-semibold"></div><div class="small text-muted"></div>';
                 b.firstChild.textContent = p.name;
-                b.lastChild.textContent = (p.sku ? 'SKU ' + p.sku : 'sin SKU') + (p.default_unit ? ' · ' + p.default_unit : '') + cost;
+                b.lastChild.textContent = (p.sku ? 'SKU ' + p.sku : 'sin SKU')
+                    + (p.barcode && p.barcode !== p.sku ? ' · EAN ' + p.barcode : '')
+                    + (p.default_unit ? ' · ' + p.default_unit : '') + cost;
                 b.addEventListener('mousedown', (e) => { e.preventDefault(); chooseProduct(tr, p); });
                 panel.appendChild(b);
             });
@@ -793,13 +799,26 @@
             modalRow = tr;
             qForm.reset();
             qError.classList.add('d-none');
-            qForm.elements.name.value = term || '';
+            const cleanTerm = (term || '').trim();
+            if (/^\d{8,14}$/.test(cleanTerm)) {
+                qForm.elements.barcode.value = cleanTerm;
+                qForm.elements.name.value = '';
+            } else {
+                qForm.elements.name.value = cleanTerm;
+            }
             const unit = field(tr, 'unit'); const cost = field(tr, 'unit_cost'); const tax = field(tr, 'tax_rate');
             if (unit && unit.value) qForm.elements.default_unit.value = unit.value;
             if (cost && cost.value) qForm.elements.cost.value = cost.value;
             if (tax && tax.value) qForm.elements.tax_rate.value = String(parseFloat(tax.value));
             modal.show();
         }
+
+        qForm.elements.barcode?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                qForm.elements.barcode.value = qForm.elements.barcode.value.trim();
+            }
+        });
 
         modalEl.addEventListener('shown.bs.modal', () => qForm.elements.name.focus());
 

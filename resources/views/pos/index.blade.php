@@ -190,9 +190,10 @@
 
             <div class="card-body py-2">
                 <div class="input-group input-group-sm mb-2">
-                    <span class="input-group-text"><i class="bi bi-search"></i></span>
-                    <input type="search" id="product-search" class="form-control" placeholder="Buscar producto, SKU o código de barras..." autocomplete="off">
+                    <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+                    <input type="search" id="product-search" class="form-control" placeholder="Buscar producto o escanear SKU / barcode (Enter agrega)..." autocomplete="off">
                 </div>
+                <div id="pos-scan-feedback" class="small text-success fw-medium d-none mb-2" role="status" aria-live="polite"></div>
 
                 @if($hasCategories)
                     {{-- Nivel 1: Cuadrícula visual de categorías (estilo App de Restaurante) --}}
@@ -293,6 +294,14 @@
                                         'location_name' => $si->location?->name ?? 'Sin ubicación',
                                         'quantity' => (float) $si->quantity,
                                     ])->toJson();
+                                    $barcodesData = json_encode(
+                                        $product->barcodes->map(fn($b) => [
+                                            'barcode' => (string) $b->barcode,
+                                            'label' => $b->label,
+                                            'multiplier' => (float) ($b->multiplier ?: 1),
+                                        ])->values()->all(),
+                                        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+                                    );
                                 @endphp
                                 <div class="list-group-item product-item-wrapper p-2"
                                      data-category-id="{{ $effectiveCategory?->id ?? 'none' }}"
@@ -319,6 +328,8 @@
                                         <button type="button" class="list-group-item list-group-item-action border-0 py-1 px-2 product-add-btn flex-grow-1"
                                                 data-id="{{ $product->id }}"
                                                 data-name="{{ $displayName }}"
+                                                data-sku="{{ $product->sku ?? '' }}"
+                                                data-barcodes='{{ $barcodesData }}'
                                                 data-price="{{ $product->price }}"
                                                 data-price-editable="{{ ($canChangePrice || $product->is_price_change_allowed) ? '1' : '0' }}"
                                                 data-tax-rate="{{ (float) ($product->tax_rate ?? 0) }}"
@@ -502,7 +513,7 @@
                 <p id="productInfoModalDescription" class="text-body-secondary"></p>
                 <div class="mt-3">
                     <p class="small text-body-secondary mb-2">Escanea para ver la ficha del producto</p>
-                    <img id="productInfoModalQr" src="" alt="Código QR" class="img-fluid">
+                    <div id="productInfoModalQr" class="d-inline-block"></div>
                 </div>
             </div>
             <div class="modal-footer">
@@ -512,6 +523,7 @@
     </div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 (function() {
     window.GEME_TOUR_STEPS = [
@@ -586,17 +598,19 @@
         return document.querySelector(`.product-add-btn[data-id="${id}"]`)?.dataset.requiresSerial === '1';
     }
 
-    function addProductToCart(id, name, price, warehouseId, warehouseName, locationId, locationName, priceEditable, taxRate) {
+    function addProductToCart(id, name, price, warehouseId, warehouseName, locationId, locationName, priceEditable, taxRate, qtyToAdd = 1) {
+        const qty = Number.isFinite(qtyToAdd) && qtyToAdd > 0 ? qtyToAdd : 1;
         const existing = cart.find(i => i.id === id && i.warehouse_id == warehouseId && i.location_id == locationId);
         if (existing) {
-            existing.qty += 1;
+            existing.qty = Math.round((existing.qty + qty) * 1000) / 1000;
         } else {
-            cart.push({ id, name, price, qty: 1, warehouse_id: warehouseId, warehouse_name: warehouseName, location_id: locationId, location_name: locationName, priceEditable, taxRate, requiresSerial: requiresSerial(id), serials: '' });
+            cart.push({ id, name, price, qty, warehouse_id: warehouseId, warehouse_name: warehouseName, location_id: locationId, location_name: locationName, priceEditable, taxRate, requiresSerial: requiresSerial(id), serials: '' });
         }
         render();
     }
 
-    function openLocationModal(btn) {
+    function openLocationModal(btn, qtyToAdd = 1) {
+        const qty = Number.isFinite(qtyToAdd) && qtyToAdd > 0 ? qtyToAdd : 1;
         const stockLocations = JSON.parse(btn.dataset.stockLocations || '[]');
         const id = btn.dataset.id;
         const name = btn.dataset.name;
@@ -605,12 +619,12 @@
         const taxRate = parseFloat(btn.dataset.taxRate) || 0;
 
         if (stockLocations.length === 0) {
-            addProductToCart(id, name, price, null, null, null, null, priceEditable, taxRate);
+            addProductToCart(id, name, price, null, null, null, null, priceEditable, taxRate, qty);
             return;
         }
         if (stockLocations.length === 1) {
             const loc = stockLocations[0];
-            addProductToCart(id, name, price, loc.warehouse_id, loc.warehouse_name, loc.location_id, loc.location_name, priceEditable, taxRate);
+            addProductToCart(id, name, price, loc.warehouse_id, loc.warehouse_name, loc.location_id, loc.location_name, priceEditable, taxRate, qty);
             return;
         }
 
@@ -622,7 +636,7 @@
             item.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center';
             item.innerHTML = `<span><strong>${loc.warehouse_name}</strong> &mdash; ${loc.location_name}</span><span class="badge bg-primary">Stock: ${loc.quantity}</span>`;
             item.addEventListener('click', function() {
-                addProductToCart(id, name, price, loc.warehouse_id, loc.warehouse_name, loc.location_id, loc.location_name, priceEditable, taxRate);
+                addProductToCart(id, name, price, loc.warehouse_id, loc.warehouse_name, loc.location_id, loc.location_name, priceEditable, taxRate, qty);
                 const modal = bootstrap.Modal.getInstance(document.getElementById('locationSelectModal'));
                 modal.hide();
             });
@@ -678,7 +692,24 @@
             });
             productInfoModalGallery.style.display = images.length > 1 ? 'flex' : 'none';
 
-            productInfoModalQr.src = 'https://chart.googleapis.com/chart?cht=qr&chs=200x200&chl=' + encodeURIComponent(url);
+            productInfoModalQr.innerHTML = '';
+            if (typeof QRCode !== 'undefined') {
+                new QRCode(productInfoModalQr, {
+                    text: url,
+                    width: 180,
+                    height: 180,
+                    colorDark: '#000000',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.M,
+                });
+            } else {
+                const link = document.createElement('a');
+                link.href = url;
+                link.target = '_blank';
+                link.rel = 'noopener';
+                link.textContent = url;
+                productInfoModalQr.appendChild(link);
+            }
             const modal = bootstrap.Modal.getOrCreateInstance(productInfoModal);
             modal.show();
         });
@@ -860,6 +891,71 @@
         selectedCategoryLabel = 'Todos los productos';
         currentView = 'products';
         renderCatalogView();
+    });
+
+    // ---- Escaneo directo de código de barras / SKU con Enter ----
+    const scanFeedbackEl = document.getElementById('pos-scan-feedback');
+    let scanFeedbackTimer = null;
+    const barcodeLookup = new Map();
+    const skuLookup = new Map();
+
+    document.querySelectorAll('.product-add-btn').forEach(btn => {
+        const sku = (btn.dataset.sku || '').trim().toLowerCase();
+        if (sku && !skuLookup.has(sku)) {
+            skuLookup.set(sku, btn);
+        }
+        try {
+            const barcodes = JSON.parse(btn.dataset.barcodes || '[]');
+            barcodes.forEach(entry => {
+                const code = String(entry.barcode || '').trim().toLowerCase();
+                if (!code || barcodeLookup.has(code)) return;
+                const mult = parseFloat(entry.multiplier);
+                barcodeLookup.set(code, {
+                    btn,
+                    barcode: entry.barcode,
+                    label: entry.label || '',
+                    multiplier: Number.isFinite(mult) && mult > 0 ? mult : 1,
+                });
+            });
+        } catch (_) {}
+    });
+
+    function showScanFeedback(message) {
+        if (!scanFeedbackEl) return;
+        scanFeedbackEl.textContent = message;
+        scanFeedbackEl.classList.remove('d-none');
+        clearTimeout(scanFeedbackTimer);
+        scanFeedbackTimer = setTimeout(() => {
+            scanFeedbackEl.classList.add('d-none');
+        }, 2500);
+    }
+
+    productSearchInput.addEventListener('keydown', function(e) {
+        if (e.key !== 'Enter') return;
+        const code = (this.value || '').trim().toLowerCase();
+        if (!code) return;
+
+        const barcodeMatch = barcodeLookup.get(code);
+        if (barcodeMatch) {
+            e.preventDefault();
+            openLocationModal(barcodeMatch.btn, barcodeMatch.multiplier);
+            const labelPart = barcodeMatch.label ? ` (${barcodeMatch.label})` : '';
+            showScanFeedback(`Escaneado: +${barcodeMatch.multiplier} × ${barcodeMatch.btn.dataset.name}${labelPart}`);
+            this.value = '';
+            renderCatalogView();
+            this.focus();
+            return;
+        }
+
+        const skuBtn = skuLookup.get(code);
+        if (skuBtn) {
+            e.preventDefault();
+            openLocationModal(skuBtn, 1);
+            showScanFeedback(`Agregado por SKU: +1 × ${skuBtn.dataset.name}`);
+            this.value = '';
+            renderCatalogView();
+            this.focus();
+        }
     });
 
     productSearchInput.addEventListener('input', renderCatalogView);

@@ -60,6 +60,7 @@ class CatalogController extends Controller
 
         $product->load([
             'category',
+            'barcodes',
             'mainImage',
             'images',
             'stockItems',
@@ -76,6 +77,7 @@ class CatalogController extends Controller
 
     public function showByBarcode(string $barcode)
     {
+        $barcode = trim($barcode);
         $product = Product::publicCatalog()
             ->whereHas('barcodes', fn ($q) => $q->where('barcode', $barcode))
             ->first();

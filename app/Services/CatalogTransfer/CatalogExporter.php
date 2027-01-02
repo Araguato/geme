@@ -132,7 +132,16 @@ class CatalogExporter
                     }
                 }
                 $attrs = collect($p->variant_attributes ?? [])->map(fn ($v, $k) => $k . '=' . (is_scalar($v) ? $v : json_encode($v)))->implode('|');
-                $codes = $p->barcodes->map(fn ($b) => $b->barcode . ':' . $b->label . ':' . rtrim(rtrim(number_format((float) $b->multiplier, 4, '.', ''), '0'), '.'))->implode('|');
+                $codes = $p->barcodes->map(function ($b) {
+                    $mult = (float) ($b->multiplier ?: 1);
+                    $label = trim((string) ($b->label ?? ''));
+                    if ($label === '' && abs($mult - 1.0) < 0.0001) {
+                        return $b->barcode;
+                    }
+                    $multStr = rtrim(rtrim(number_format($mult, 4, '.', ''), '0'), '.');
+
+                    return $b->barcode . ':' . $label . ':' . $multStr;
+                })->implode('|');
                 $bool = fn ($v) => $v ? 'si' : 'no';
 
                 $prodRows[] = [
@@ -179,7 +188,7 @@ Reglas al importar:
   - Celda vacia = se conserva el valor actual. Producto nuevo = se usan valores por defecto.
   - Las categorias que no existan se crean. Las imagenes ya existentes no se duplican.
   - Banderas (activo, es_servicio...): si / no.
-  - codigos_barras: codigo:etiqueta:multiplicador separados por |
+  - codigos_barras: codigo (o codigo:etiqueta:multiplicador) separados por |
   - atributos_variante: Clave=Valor separados por |
   - Use primero la opcion "Solo simular" para revisar el resultado sin guardar nada.
 TXT;

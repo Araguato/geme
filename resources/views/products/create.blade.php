@@ -33,8 +33,9 @@
         <input type="text" name="name" class="form-control" required>
     </div>
     <div class="mb-3" id="prod-sku">
-        <label class="form-label">Código / SKU (opcional)</label>
-        <input type="text" name="sku" class="form-control" placeholder="Ej: HMB-CASA">
+        <label class="form-label">Código / SKU interno (opcional)</label>
+        <input type="text" name="sku" class="form-control" value="{{ old('sku') }}" placeholder="Ej: HNY-0248, HMB-CASA">
+        <div class="form-text">Código interno o de proveedor para inventario y catálogos. El código de barras (EAN/UPC) va en la sección Barcodes de abajo.</div>
     </div>
     <div class="mb-3" id="prod-description">
         <label class="form-label">Descripción</label>
@@ -125,14 +126,14 @@
 
     <div class="border rounded p-3 mb-3" id="prod-barcodes">
         <div class="d-flex justify-content-between align-items-center mb-2">
-            <h5 class="mb-0">Barcodes (EAN/UPC)</h5>
+            <h5 class="mb-0">Códigos de barras (EAN / UPC / Code-128)</h5>
             <button type="button" class="btn btn-sm btn-outline-secondary" id="add-barcode-row">Agregar barcode</button>
         </div>
         <div class="table-responsive">
             <table class="table table-sm mb-0" id="barcodes-table">
                 <thead>
                 <tr>
-                    <th style="width: 220px;">Barcode</th>
+                    <th style="width: 240px;">Barcode</th>
                     <th style="width: 220px;">Etiqueta (opcional)</th>
                     <th style="width: 160px;">Multiplicador</th>
                     <th style="width: 70px;"></th>
@@ -140,13 +141,14 @@
                 </thead>
                 <tbody>
                 @php($rows = old('barcodes', [['barcode' => '', 'label' => '', 'multiplier' => 1]]))
+                @php($rows = count($rows) ? $rows : [['barcode' => '', 'label' => '', 'multiplier' => 1]])
                 @foreach($rows as $i => $row)
                     <tr>
                         <td>
-                            <input type="text" inputmode="numeric" name="barcodes[{{ $i }}][barcode]" class="form-control form-control-sm" value="{{ $row['barcode'] ?? '' }}" placeholder="EAN-13 / UPC">
+                            <input type="text" name="barcodes[{{ $i }}][barcode]" class="form-control form-control-sm font-monospace barcode-input" maxlength="50" autocomplete="off" value="{{ $row['barcode'] ?? '' }}" placeholder="Escanea o escribe el código">
                         </td>
                         <td>
-                            <input type="text" name="barcodes[{{ $i }}][label]" class="form-control form-control-sm" value="{{ $row['label'] ?? '' }}" placeholder="unidad / caja">
+                            <input type="text" name="barcodes[{{ $i }}][label]" class="form-control form-control-sm" maxlength="50" value="{{ $row['label'] ?? '' }}" placeholder="unidad / caja">
                         </td>
                         <td>
                             <input type="number" step="0.001" min="0.001" name="barcodes[{{ $i }}][multiplier]" class="form-control form-control-sm" value="{{ $row['multiplier'] ?? 1 }}">
@@ -159,7 +161,7 @@
                 </tbody>
             </table>
         </div>
-        <div class="form-text">Usa multiplicador 1 para unidad. Para caja, coloca por ejemplo 6, 12, 24, etc.</div>
+        <div class="form-text">Escanea directamente el código del empaque (Enter no envía el formulario). Usa multiplicador 1 para unidad, o 6, 12, 24 para caja/bulto.</div>
     </div>
     <div class="border rounded p-3 mb-3" id="prod-variants">
         <div class="d-flex justify-content-between align-items-center mb-2">
@@ -292,12 +294,23 @@
                 const idx = tbody.querySelectorAll('tr').length;
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td><input type="text" inputmode="numeric" name="barcodes[${idx}][barcode]" class="form-control form-control-sm" placeholder="EAN-13 / UPC"></td>
-                    <td><input type="text" name="barcodes[${idx}][label]" class="form-control form-control-sm" placeholder="unidad / caja"></td>
+                    <td><input type="text" name="barcodes[${idx}][barcode]" class="form-control form-control-sm font-monospace barcode-input" maxlength="50" autocomplete="off" placeholder="Escanea o escribe el código"></td>
+                    <td><input type="text" name="barcodes[${idx}][label]" class="form-control form-control-sm" maxlength="50" placeholder="unidad / caja"></td>
                     <td><input type="number" step="0.001" min="0.001" name="barcodes[${idx}][multiplier]" class="form-control form-control-sm" value="1"></td>
                     <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger remove-barcode-row">X</button></td>
                 `;
                 tbody.appendChild(tr);
+                tr.querySelector('.barcode-input')?.focus();
+            });
+
+            // Los lectores USB de código de barras envían Enter al terminar: evitar que eso envíe el formulario
+            table.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' && e.target.classList.contains('barcode-input')) {
+                    e.preventDefault();
+                    e.target.value = e.target.value.trim();
+                    const nextLabel = e.target.closest('tr')?.querySelector('input[name$="[label]"]');
+                    if (nextLabel) nextLabel.focus();
+                }
             });
 
             table.addEventListener('click', function(e) {

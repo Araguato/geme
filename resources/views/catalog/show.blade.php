@@ -76,8 +76,18 @@
                         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                             <div>
                                 <h1 class="h3 card-title mb-1">{{ $product->name }}</h1>
-                                @if($product->sku)
-                                    <div class="small text-muted">SKU: {{ $product->sku }}</div>
+                                @if($product->sku || $product->barcodes->first())
+                                    <div class="small text-muted">
+                                        @if($product->sku)
+                                            SKU: {{ $product->sku }}
+                                        @endif
+                                        @if($product->sku && $product->barcodes->first() && $product->barcodes->first()->barcode !== $product->sku)
+                                            ·
+                                        @endif
+                                        @if($product->barcodes->first() && $product->barcodes->first()->barcode !== $product->sku)
+                                            Barcode: <span class="font-monospace">{{ $product->barcodes->first()->barcode }}</span>
+                                        @endif
+                                    </div>
                                 @endif
                             </div>
                             <span class="badge fs-6 {{ $onOrderOnly ? 'bg-info text-dark' : ($inStock ? 'bg-success' : 'bg-secondary') }}">

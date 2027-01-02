@@ -24,7 +24,7 @@ class CatalogImporter
     private const PRODUCT_ALIASES = [
         'name' => 'nombre', 'category_name' => 'categoria', 'category' => 'categoria', 'price' => 'precio',
         'description' => 'descripcion', 'is_active' => 'activo', 'stock' => 'existencias', 'stock_quantity' => 'existencias',
-        'cost' => 'costo', 'barcode' => 'codigos_barras', 'unit' => 'unidad_defecto',
+        'cost' => 'costo', 'barcode' => 'codigos_barras', 'barcodes' => 'codigos_barras', 'ean' => 'codigos_barras', 'unit' => 'unidad_defecto',
     ];
 
     private const TEXT = ['nombre' => 'name', 'descripcion' => 'description', 'descripcion_zh' => 'description_zh',
@@ -199,8 +199,19 @@ class CatalogImporter
         $product = null;
         if ($sku !== '') {
             $product = Product::where('sku', $sku)->first();
-        } elseif ($name !== '') {
-            $product = Product::where('name', $name)->where('category_id', $category?->id)->first();
+        } else {
+            if (($row['codigos_barras'] ?? '') !== '') {
+                $firstCode = trim(explode(':', explode('|', $row['codigos_barras'])[0] ?? '', 2)[0] ?? '');
+                if ($firstCode !== '') {
+                    $barcodeMatch = ProductBarcode::where('barcode', $firstCode)->first();
+                    if ($barcodeMatch) {
+                        $product = Product::find($barcodeMatch->product_id);
+                    }
+                }
+            }
+            if (! $product && $name !== '') {
+                $product = Product::where('name', $name)->where('category_id', $category?->id)->first();
+            }
         }
         if (! $product && $name === '') {
             throw new RuntimeException('falta el nombre');
@@ -273,11 +284,21 @@ class CatalogImporter
 
     private function barcodes(Product $product, string $cell): void
     {
+        $seen = [];
         foreach (explode('|', $cell) as $item) {
             [$code, $label, $mult] = array_pad(explode(':', $item, 3), 3, '');
             $code = trim($code);
-            if ($code === '') {
+            if ($code === '' || isset($seen[mb_strtolower($code)])) {
                 continue;
+            }
+            if (mb_strlen($code) > 50) {
+                $this->report['avisos'][] = "Código {$code} supera 50 caracteres; se omitió.";
+                continue;
+            }
+            $seen[mb_strtolower($code)] = true;
+            $multiplier = $mult !== '' ? $this->number($mult, 'multiplicador') : 1.0;
+            if ($multiplier <= 0) {
+                throw new RuntimeException("multiplicador no válido para código {$code}: '{$mult}'");
             }
             $existing = ProductBarcode::where('barcode', $code)->first();
             if ($existing && $existing->product_id !== $product->id) {
@@ -286,7 +307,7 @@ class CatalogImporter
             }
             ProductBarcode::updateOrCreate(
                 ['barcode' => $code],
-                ['product_id' => $product->id, 'label' => trim($label) ?: null, 'multiplier' => $mult !== '' ? $this->number($mult, 'multiplicador') : 1]
+                ['product_id' => $product->id, 'label' => trim($label) ?: null, 'multiplier' => $multiplier]
             );
         }
     }
